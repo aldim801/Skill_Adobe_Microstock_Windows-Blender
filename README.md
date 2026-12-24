@@ -62,7 +62,7 @@ retirement_beach_3d diterima, audiobook_object_3d ditolak alasannya quality issu
 retirement_beach_3d laku 2 kali
 ```
 
-Setelah selesai, buka folder `produksi/siap-upload/<nama batch>/`. Isinya file karya, `metadata.csv` (judul dan keyword), `pratinjau.html`,
+Setelah selesai, buka folder `produksi/siap-upload/<nama batch>/`. Isinya folder `jpg/` dan `png/` (gambar dan CSV-nya, dipisah per format), `pratinjau.html`,
 dan `CARA-UPLOAD.md`. Unggah dan klik Submit tetap kamu lakukan sendiri, dan jangan lupa centang **Created using generative AI tools**.
 
 ## Cara pasang
@@ -81,7 +81,8 @@ Sekali saja, sekitar 10 menit.
    ```
    C:\Users\NAMA_KAMU\.claude\skills\microstock-blender\SKILL.md
    ```
-4. **Buat folder kerja**, misalnya `Documents\Microstock`, dan buka folder itu di Claude Code.
+4. **Buat folder kerja** `Documents\Microstock Windows`, lalu buka folder itu di Claude Code. Di Mac namanya `Microstock Mac`, supaya
+   perintah tidak salah kirim saat sesinya dikendalikan dari jauh.
 5. **Tes laptopnya.** Mulai sesi baru, lalu ketik:
    > tes laptop ini untuk skill microstock-blender
 
