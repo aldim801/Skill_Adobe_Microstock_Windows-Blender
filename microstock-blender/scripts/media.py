@@ -1,5 +1,6 @@
 """Bagian khusus Blender: baca hasil render, pratinjau, dan aturan teknis JPEG/PNG Adobe Stock."""
 import os
+import tempfile
 
 try:
     import numpy as np
@@ -7,13 +8,14 @@ try:
 except ImportError:
     raise SystemExit("Jalankan lewat ms.cmd (Windows) atau ms.sh; skrip ini memakai Python milik Blender.")
 
+import blkit
 from blkit import baca_gambar, tulis_png
 
 EKSTENSI = [".jpg", ".png"]
 JENIS = {
-    "adegan3d": {"portal": "Illustrations", "catatan": "pilih Photos bila hasilnya tampak seperti foto kamera"},
+    "adegan3d": {"portal": "Illustrations", "catatan": "pilih Photos bila hasilnya tampak seperti foto kamera", "detail": True},
     "latar3d": {"portal": "Illustrations", "catatan": ""},
-    "objek3d": {"portal": "Illustrations", "catatan": "PNG transparan"},
+    "objek3d": {"portal": "Illustrations", "catatan": "PNG transparan", "detail": True},
 }
 KRITERIA = ["fokus", "bentuk", "bahan", "cahaya", "komposisi", "kerapian", "guna"]
 
@@ -48,7 +50,35 @@ def pratinjau(path, dasar, it, saja_utama=False):
             out.append((dasar + "_gelap.png", _alas(besar, (.12, .14, .2))))  # memperlihatkan sisa tepi putih
     for f, x in out:
         tulis_png(x, f)
-    return [f for f, _ in out]
+    sudut = [dasar + "_sudut.png"] if not saja_utama and os.path.exists(dasar + "_sudut.png") else []  # dibuat blkit saat render
+    return sudut + [f for f, _ in out]
+
+
+def tes():
+    """Versi Blender, perangkat render, dan satu render kecil yang diperiksa pikselnya."""
+    out, v = [], bpy.app.version
+    if v < (4, 2, 0):
+        return [("GAGAL", "Blender %s terlalu lama; pasang 4.5 LTS" % bpy.app.version_string)]
+    if v >= (5, 0, 0):
+        out.append(("PERIKSA", "Blender %s belum pernah diuji dengan skill ini; 4.5 LTS lebih aman" % bpy.app.version_string))
+    else:
+        out.append(("OK", "Blender " + bpy.app.version_string))
+    print("Menguji render. Bila Blender berhenti tepat di sini, jalankan lagi dengan MSTOCK_CPU=1.", flush=True)
+    a = blkit.Adegan((900, 900), latar="#CDE9EC")
+    blkit.bola(1, (0, 0, 0), blkit.bahan("#E4694F", "plastik"))
+    with tempfile.TemporaryDirectory() as t:
+        a.simpan(os.path.join(t, "tes"), sudut=False)
+        g = baca_gambar(os.path.join(t, "tes.jpg"))[..., :3]
+    h, w = g.shape[:2]
+    bola, latar = g[h // 2 - 9:h // 2 + 9, w // 2 - 9:w // 2 + 9].mean((0, 1)), g[:20, :20].mean((0, 1))
+    if not (bola[0] > bola[2] + .2 and latar.min() > .5):
+        out.append(("GAGAL", "hasil render salah warna atau kosong (bola %s, latar %s); coba MSTOCK_CPU=1" % (bola.round(2), latar.round(2))))
+    elif a.perangkat:
+        out.append(("OK", "render memakai GPU %s, %.0f detik" % (a.perangkat, a.lama)))
+    else:
+        out.append(("PERIKSA", "render memakai CPU, %.0f detik. Bila laptop ini punya kartu grafis, perbarui driver-nya; "
+                               "tanpa GPU skill tetap jalan, hanya lebih lama" % a.lama))
+    return out
 
 
 def periksa(path, it):

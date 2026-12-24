@@ -7,6 +7,7 @@ Yang berbeda hanya media.py dan kit gambarnya. Hanya memakai pustaka standar Pyt
 Tidak pernah login, scraping, atau submit ke Adobe. Tahap itu milik pengguna.
 """
 import argparse
+import colorsys
 import csv
 import datetime as dt
 import hashlib
@@ -36,7 +37,7 @@ CONFIG = {
     "rem_aktif": True,
 }
 KOLOM = ["id", "batch", "tanggal", "konsep", "jenis", "judul", "keyword", "kategori",
-         "file", "status", "alasan", "terjual"]
+         "file", "status", "alasan", "terjual", "subjek", "siluet", "warna_utama", "komposisi"]
 STATUS = ["siap", "diunggah", "diterima", "ditolak"]
 KATEGORI = {1: "Animals", 2: "Buildings and Architecture", 3: "Business", 4: "Drinks",
             5: "The Environment", 6: "States of Mind", 7: "Food", 8: "Graphic Resources",
@@ -53,6 +54,7 @@ class Ruang:
         self.f_config = os.path.join(self.root, "config.json")
         self.f_porto = os.path.join(self.root, "portfolio.csv")
         self.f_sidik = os.path.join(self.root, "sidik.json")
+        self.f_pelajaran = os.path.join(self.root, "pelajaran.json")
 
     def siapkan(self):
         os.makedirs(os.path.join(self.root, "batch"), exist_ok=True)
@@ -82,6 +84,9 @@ class Ruang:
 
     def sidik(self):
         return baca_json(self.f_sidik) if os.path.exists(self.f_sidik) else {}
+
+    def pelajaran(self):
+        return baca_json(self.f_pelajaran) if os.path.exists(self.f_pelajaran) else []
 
     def batch(self, nama):
         d = nama if os.path.isdir(nama) else os.path.join(self.root, "batch", nama)
@@ -130,7 +135,8 @@ def muat_terlarang():
 
 
 def kata(s):
-    berhenti = {"the", "and", "with", "for", "from", "on", "in", "of", "a", "an", "at", "to", "by"}
+    berhenti = {"the", "and", "with", "for", "from", "on", "in", "of", "a", "an", "at", "to", "by",
+                "yang", "dan", "dengan", "di", "ke", "dari", "pada", "untuk"}
     return {re.sub(r"s$", "", w) for w in re.findall(r"[a-z0-9]+", s.lower())} - berhenti
 
 
@@ -202,7 +208,66 @@ def cek_metadata_kembar(it, lain):
 
 
 def ringkas_porto(rows):
-    return [{"id": r["id"], "judul": r["judul"], "keyword": r["keyword"].split("|"), "konsep": r["konsep"]} for r in rows]
+    out = [{"id": r["id"], "judul": r["judul"], "keyword": r["keyword"].split("|"), "konsep": r["konsep"]} for r in rows]
+    for o, r in zip(out, rows):  # portofolio dari versi lama belum punya kolom ini
+        o.update({f: r.get(f) or "" for f in ("jenis", "subjek", "siluet", "warna_utama", "komposisi")})
+    return out
+
+
+# ---------------------------------------------------------------- beda 3 dari 4
+
+def warna_sama(a, b):
+    """Dua warna yang bagi pembeli terbaca sebagai warna yang sama (koral dan salem, bukan koral dan biru)."""
+    if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", x or "") for x in (a, b)):
+        return False
+    (h1, s1, v1), (h2, s2, v2) = (colorsys.rgb_to_hsv(*(int(x[i:i + 2], 16) / 255 for i in (1, 3, 5))) for x in (a, b))
+    if s1 < .15 or s2 < .15:  # putih, abu, hitam
+        return s1 < .15 and s2 < .15 and abs(v1 - v2) < .25
+    beda = abs(h1 - h2)
+    return min(beda, 1 - beda) * 360 < 25 and abs(v1 - v2) < .35
+
+
+def ciri_sama(x, y):
+    """Dari empat ciri (tema, siluet, warna utama, komposisi), mana saja yang sama di kedua karya."""
+    sama = lambda f, batas: jaccard(kata(x.get(f) or ""), kata(y.get(f) or "")) > batas
+    out = []
+    if x["konsep"].lower() == y["konsep"].lower() or sama("subjek", .5):
+        out.append("tema")
+    if sama("siluet", .5):
+        out.append("siluet")
+    if warna_sama(x.get("warna_utama"), y.get("warna_utama")):
+        out.append("warna utama")
+    # Semua icon sheet tersusun dalam kisi dan semua pola tersebar rata, jadi komposisinya tidak dihitung.
+    tetap = x.get("jenis") == y.get("jenis") and media.JENIS.get(x.get("jenis"), {}).get("susunan_tetap")
+    if not tetap and sama("komposisi", .6):
+        out.append("komposisi")
+    return out
+
+
+def cek_beda(it, lain):
+    """Karya baru harus berbeda di minimal 3 dari 4 ciri, dari karya lama maupun karya lain di batch yang sama."""
+    out = []
+    for o in lain:
+        if o["id"] == it["id"]:
+            continue
+        s = ciri_sama(it, o)
+        if len(s) >= 2:
+            # Warna dan komposisi saja yang sama itu wajar begitu portofolio besar; cukup diperingatkan.
+            inti = "tema" in s or "siluet" in s
+            out.append((GAGAL if inti else PERIKSA, "%s sama dengan %s; ubah sampai hanya satu ciri yang sama" % (" dan ".join(s), o["id"])))
+    return out
+
+
+def cek_ciri(it):
+    """Isian brief yang dipakai aturan beda 3 dari 4 dan audit bentuk."""
+    out = []
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(it.get("warna_utama", ""))):
+        out.append((GAGAL, "warna_utama harus #RRGGBB: warna benda utama, atau warna terluas untuk pola dan latar"))
+    if media.JENIS.get(it.get("jenis"), {}).get("detail"):
+        d = it.get("detail")
+        if not isinstance(d, list) or not 2 <= len([x for x in d if len(str(x).strip()) >= 4]) <= 5:
+            out.append((GAGAL, "detail harus berisi 2-5 bagian nyata dari benda utama, misalnya engsel, jahitan, tutup"))
+    return out
 
 
 # ---------------------------------------------------------------- kuota dan rem
@@ -306,6 +371,67 @@ def cmd_status(r, a):
         print("  terjual %3s  %s [%s]" % (x["terjual"], x["judul"], x["konsep"]))
     if rem(rows):
         print("REM         : " + rem(rows))
+    if r.pelajaran():
+        print("Pelajaran dari karya sebelumnya (terapkan sebelum menggambar):")
+        tampil_pelajaran(r.pelajaran())
+
+
+def tampil_pelajaran(semua):
+    for i, x in enumerate(semua, 1):
+        print("  %2d. [%s] %s%s" % (i, x["kriteria"], x["aturan"], " (terulang %dx)" % x["kali"] if x["kali"] > 1 else ""))
+    if len(semua) > 20:
+        print("  Sudah %d pelajaran, terlalu panjang untuk diingat. Gabungkan yang serupa lalu hapus sisanya dengan --hapus." % len(semua))
+
+
+def cmd_pelajaran(r, a):
+    """Kesalahan yang bisa terulang ditulis sebagai aturan, lalu dibaca lagi di awal setiap sesi."""
+    semua = r.pelajaran()
+    if a.hapus:
+        if not 1 <= a.hapus <= len(semua):
+            sys.exit("Nomor pelajaran 1-%d" % len(semua) if semua else "Belum ada pelajaran")
+        print("Dihapus: " + semua.pop(a.hapus - 1)["aturan"])
+        tulis_json(r.f_pelajaran, semua)
+    elif a.aturan:
+        aturan = " ".join(a.aturan.split())
+        if len(aturan) < 15:
+            sys.exit("Tulis aturan yang bisa langsung dikerjakan, misalnya: 'bantalan bando harus berhenti di atas buku'")
+        for x in semua:
+            if jaccard(kata(x["aturan"]), kata(aturan)) > 0.6:
+                x["kali"] += 1
+                print("Sudah tercatat dan kini terulang %dx: %s" % (x["kali"], x["aturan"]))
+                print("Catatan saja tidak cukup. Ubah cara menggambarnya, atau minta izin pengguna untuk menambahkannya ke panduan skill.")
+                break
+        else:
+            semua.append({"tanggal": dt.date.today().isoformat(), "kriteria": a.kriteria, "dari": a.dari or "", "aturan": aturan, "kali": 1})
+            print("Dicatat sebagai pelajaran nomor %d." % len(semua))
+        tulis_json(r.f_pelajaran, semua)
+    elif semua:
+        tampil_pelajaran(semua)
+    else:
+        print("Belum ada pelajaran.")
+
+
+def cmd_tes(r, a):
+    """Pastikan komputer ini siap sebelum waktu habis untuk menggambar."""
+    print("Python %s | %s" % (sys.version.split()[0], sys.platform))
+    hasil = []
+    try:
+        f = os.path.join(r.root, ".tes")
+        with open(f, "w") as h:
+            h.write("ok")
+        os.remove(f)
+        hasil.append((OK, "folder kerja bisa ditulis: " + r.root))
+    except OSError as e:
+        hasil.append((GAGAL, "folder kerja tidak bisa ditulis: %s" % e))
+    try:
+        hasil += media.tes()
+    except Exception as e:  # apa pun sebabnya, pengguna perlu melihat pesannya, bukan jejak program
+        hasil.append((GAGAL, "tes render berhenti: %s: %s" % (type(e).__name__, str(e).strip()[-400:])))
+    for lv, m in hasil:
+        print("  %-7s %s" % (lv, m))
+    gagal = any(lv == GAGAL for lv, _ in hasil)
+    print("BELUM SIAP: perbaiki yang GAGAL dulu." if gagal else "SIAP dipakai.")
+    return 1 if gagal else 0
 
 
 def cmd_kalender(r, a):
@@ -368,20 +494,16 @@ def cmd_cek_brief(r, a):
     for k, n in konsep.items():
         if n > cfg["maks_variasi_per_konsep"] and k in {i["konsep"].lower() for i in items}:
             umum.append((GAGAL, "konsep '%s' sudah %d karya (maks. %d)" % (k, n, cfg["maks_variasi_per_konsep"])))
-    for i, x in enumerate(items):
-        for y in items[i + 1:]:
-            if jaccard(kata(x["komposisi"]), kata(y["komposisi"])) > 0.7 and (
-                    x["konsep"].lower() == y["konsep"].lower() or jaccard(kata(x["subjek"]), kata(y["subjek"])) > 0.6):
-                umum.append((GAGAL, "%s dan %s terlalu serupa: bedakan subjek dan komposisinya, bukan warnanya" % (x["id"], y["id"])))
     gagal += tampil("Batch " + os.path.basename(d.rstrip("/\\")), umum) == GAGAL
     for it in items:
         h = cek_id(it)
-        for f in ("konsep", "pembeli", "pemakaian", "subjek", "komposisi"):
+        for f in ("konsep", "pembeli", "pemakaian", "subjek", "siluet", "komposisi"):
             if len(str(it.get(f, "")).strip()) < 4:
                 h.append((GAGAL, "isian '%s' kosong" % f))
         if it.get("jenis") not in media.JENIS:
             h.append((GAGAL, "jenis harus salah satu dari: " + ", ".join(media.JENIS)))
-        h += cek_meta(it, terlarang) + cek_metadata_kembar(it, lama + [x for x in items if x is not it])
+        lain = lama + [x for x in items if x is not it]
+        h += cek_ciri(it) + cek_beda(it, lain) + cek_meta(it, terlarang) + cek_metadata_kembar(it, lain)
         gagal += tampil("%s: %s" % (it["id"], it.get("judul", "")), h) == GAGAL
     return 1 if gagal else 0
 
@@ -427,6 +549,7 @@ def cmd_ulas(r, a):
         nilai = {k.strip(): int(v) for k, v in (x.split("=") for x in a.nilai.split(","))}
     except ValueError:
         sys.exit("Format --nilai: fokus=4,cahaya=5,...")
+    it = next((x for x in baca_json(os.path.join(d, "brief.json"))["karya"] if x["id"] == a.id), {})
     kurang = set(media.KRITERIA) - set(nilai)
     if kurang or not all(1 <= v <= 5 for v in nilai.values()):
         sys.exit("Nilai 1-5 untuk semua kriteria. Belum ada: " + (", ".join(sorted(kurang)) or "-"))
@@ -434,8 +557,14 @@ def cmd_ulas(r, a):
     u = baca_json(f) if os.path.exists(f) else {}
     u.setdefault(a.id, []).append({"putaran": len(u.get(a.id, [])) + 1, "sha": sha(p), "nilai": nilai, "catatan": a.catatan})
     tulis_json(f, u)
-    lemah = [k for k, v in nilai.items() if v < r.config["min_nilai_ulasan"]]
+    batas = r.config["min_nilai_ulasan"]
+    lemah = [k for k, v in nilai.items() if v < batas]
     print("Putaran %d dicatat untuk %s. %s" % (len(u[a.id]), a.id, "Perbaiki: " + ", ".join(lemah) if lemah else "Semua kriteria cukup."))
+    beres = [k for k, v in (u[a.id][-2]["nilai"].items() if len(u[a.id]) > 1 else ()) if v < batas <= nilai.get(k, 0)]
+    if it.get("detail"):
+        print("Detail yang dijanjikan brief, semuanya harus terlihat: " + ", ".join(it["detail"]))
+    if beres:
+        print("Sudah beres: %s. Bila penyebabnya bisa terulang di karya lain, catat dengan perintah pelajaran." % ", ".join(beres))
 
 
 def cek_ulasan(d, id_, p, cfg):
@@ -464,7 +593,8 @@ def periksa_batch(r, d):
     hasil = {}
     for it in items:
         p = ada[it["id"]]
-        h = cek_id(it) + cek_meta(it, terlarang) + cek_metadata_kembar(it, lama + [x for x in items if x is not it])
+        lain = lama + [x for x in items if x is not it]
+        h = cek_id(it) + cek_beda(it, lain) + cek_meta(it, terlarang) + cek_metadata_kembar(it, lain)
         if not p:
             h.append((GAGAL, "file karya belum ada"))
         else:
@@ -515,7 +645,8 @@ def cmd_paket(r, a):
                              "alasan": "", "terjual": "0"})
             x = next(q for q in rows if q["id"] == it["id"])
             x.update(konsep=it["konsep"], jenis=it["jenis"], judul=it["judul"], keyword="|".join(it["keyword"]),
-                     kategori=it["kategori"], file=os.path.basename(p))
+                     kategori=it["kategori"], file=os.path.basename(p),
+                     **{f: it.get(f, "") for f in ("subjek", "siluet", "warna_utama", "komposisi")})
     r.simpan_porto(rows)
     tulis_json(r.f_sidik, sidik)
     tulis_panduan(out, d, lolos, ada, hasil)
@@ -572,6 +703,8 @@ def cmd_catat(r, a):
             x["status"], x["alasan"] = a.hasil, a.alasan or ""
     r.simpan_porto(rows)
     print("%d karya dicatat: %s" % (len(kena), a.hasil))
+    if a.hasil == "ditolak":
+        print("Lihat lagi karyanya, cari penyebabnya, lalu catat dengan: pelajaran \"...\" --kriteria penolakan --dari <id>")
     if rem(rows):
         print("REM: " + rem(rows))
 
@@ -595,6 +728,11 @@ def main(argv):
     p.add_argument("batch"); p.add_argument("id")
     p.add_argument("--nilai", required=True, help=",".join(k + "=1-5" for k in media.KRITERIA))
     p.add_argument("--catatan", required=True); p.set_defaults(f=cmd_ulas)
+    p = sp.add_parser("pelajaran", help="lihat, catat, atau hapus aturan dari kesalahan sebelumnya")
+    p.add_argument("aturan", nargs="?"); p.add_argument("--dari", help="id karya asalnya")
+    p.add_argument("--kriteria", default="umum", choices=media.KRITERIA + ["konsep", "metadata", "penolakan", "umum"])
+    p.add_argument("--hapus", type=int, metavar="NOMOR"); p.set_defaults(f=cmd_pelajaran)
+    sp.add_parser("tes", help="periksa apakah komputer ini siap dipakai").set_defaults(f=cmd_tes)
     p = sp.add_parser("catat", help="catat hasil dari Adobe")
     p.add_argument("hasil", choices=["diunggah", "diterima", "ditolak", "terjual"])
     p.add_argument("id", nargs="+", help="id, nama file, atau nama batch")

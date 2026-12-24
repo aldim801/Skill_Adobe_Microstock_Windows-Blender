@@ -14,6 +14,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 import svgkit
 from svgkit import campur, gelap, terang  # noqa: F401
@@ -398,6 +399,68 @@ def atas(o):
     return batas(o)[1][2]
 
 
+class _Padat:
+    """Permukaan satu benda dalam koordinat dunia, untuk mengukur seberapa dalam benda lain masuk ke dalamnya."""
+
+    def __init__(self, o):
+        ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        n = len(me.vertices)
+        a = np.empty(n * 3, dtype=np.float32)
+        me.vertices.foreach_get("co", a)
+        M = np.array(ev.matrix_world)
+        self.v = a.reshape(n, 3) @ M[:3, :3].T + M[:3, 3]
+        self.muka = [tuple(f.vertices) for f in me.polygons]
+        e = np.empty(len(me.edges) * 2, dtype=np.int32)
+        me.edges.foreach_get("vertices", e)
+        ev.to_mesh_clear()
+        titik = [self.v]
+        if n < 1500:  # balok panjang hanya punya titik di ujungnya, jadi rusuknya ikut diambil sampelnya
+            e = e.reshape(-1, 2)
+            titik += [self.v[e[:, 0]] * (1 - t) + self.v[e[:, 1]] * t for t in (.2, .4, .6, .8)]
+        self.titik = np.concatenate(titik)
+        self.min, self.max = self.v.min(0), self.v.max(0)
+        self._pohon = None
+
+    def dalam(self, q, maks=300):
+        """Jarak terdalam dari titik-titik q yang berada di dalam benda ini."""
+        q = q[((q > self.min) & (q < self.max)).all(1)]
+        if not len(q):
+            return 0.0
+        self._pohon = self._pohon or BVHTree.FromPolygons([tuple(x) for x in self.v.tolist()], self.muka)
+        arah, hasil = Vector((.5773, .5211, .6286)).normalized(), 0.0
+        for x in q[::max(1, len(q) // maks)].tolist():
+            jarak = self._pohon.find_nearest(x)[3]
+            if jarak is None or jarak <= hasil:
+                continue
+            asal, potong = Vector(x), 0
+            for _ in range(64):  # jumlah permukaan yang ditembus ganjil berarti titiknya di dalam
+                kena = self._pohon.ray_cast(asal, arah)[0]
+                if kena is None:
+                    break
+                potong, asal = potong + 1, kena + arah * 1e-4
+            if potong % 2:
+                hasil = jarak
+        return hasil
+
+
+def _tembus(akar, ambang):
+    """Pasangan benda (per grup) yang saling masuk lebih dalam dari ambang: [(nama, nama, dalam)]."""
+    bpy.context.view_layer.update()
+    isi = [(o.name, [_Padat(x) for x in _turunan(o) if x.type in ("MESH", "CURVE") and not x.hide_render]) for o in akar]
+    out = []
+    for i, (na, A) in enumerate(isi):
+        for nb, B in isi[i + 1:]:
+            d = 0.0
+            for a in A:
+                for b in B:
+                    if (a.min < b.max).all() and (b.min < a.max).all():
+                        d = max(d, a.dalam(b.titik), b.dalam(a.titik))
+            if d > ambang:
+                out.append((na, nb, d))
+    return sorted(out, key=lambda x: -x[2])
+
+
 # ------------------------------------------------------------------ adegan
 
 def bingkai(p, az, el, tx, ty, isi, orto=False):
@@ -532,6 +595,8 @@ class Adegan:
                                                  and s[2] - .01 * R <= a[2] <= q[2] + .012 * R for m, s, q in info):
                     catatan = "  << melayang, tidak menyentuh apa pun di bawahnya"
             print("  %-22s x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f%s" % (nama[:22], a[0], b[0], a[1], b[1], a[2], b[2], catatan))
+        for m, n, d in _tembus(akar, .02 * R)[:12]:
+            print("  << %s dan %s saling menembus sedalam %.2f; perbaiki kecuali memang ditancapkan" % (m, n, d))
 
     # -- render
     def _render(self, path, persen, sampel):
@@ -569,7 +634,64 @@ class Adegan:
                     break
         vs.exposure += self._cah["pajanan"]
 
-    def simpan(self, path=None):
+    def _lembar_sudut(self, hasil, p, tujuan, sampel):
+        """Satu gambar 3 x 2 supaya kesalahan yang tersembunyi dari kamera utama terlihat.
+        Atas: hasil, depan, samping kanan. Bawah: belakang, atas, ukuran kecil di atas putih dan gelap."""
+        T, sela, abu_ = 480, 8, np.array((.36, .37, .40), dtype=np.float32)
+        sc = bpy.context.scene
+        for o in sc.objects:
+            if o.get("latar"):
+                o.hide_render = True  # dinding panggung menutupi kamera belakang
+        sc.render.film_transparent = True
+        sc.render.resolution_x = sc.render.resolution_y = T
+        im = sc.render.image_settings
+        im.file_format, im.color_mode, im.color_depth = "PNG", "RGBA", "8"
+        d = bpy.data.cameras.new("angle")
+        cam = bpy.data.objects.new("angle", d)
+        sc.collection.objects.link(cam)
+        sc.camera, d.type = cam, "ORTHO"  # tanpa perspektif, celah dan tembusan lebih mudah dilihat
+        ubin = []
+        with tempfile.TemporaryDirectory() as t:
+            for i, (az, el) in enumerate(((0, 0), (90, 0), (180, 0), (0, 89.9))):
+                c, jarak, arah, kanan, naik = bingkai(p, az, el, .25, .25, .90, True)
+                cam.location = Vector(c + arah * jarak)
+                cam.rotation_euler = Matrix((kanan, naik, arah)).transposed().to_euler()
+                d.clip_start, d.clip_end, d.ortho_scale = jarak * .001, jarak * 10, .5 * jarak
+                f = os.path.join(t, "s%d.png" % i)
+                self._render(f, 100, sampel)
+                a = baca_gambar(f)
+                ubin.append(a[..., :3] * a[..., 3:] + abu_ * (1 - a[..., 3:]))
+        a = baca_gambar(hasil)
+
+        def muat(sisi, alas):  # hasil jadi, diperkecil supaya pas di ubin
+            k = max(a.shape[:2]) / sisi
+            h, w = int(a.shape[0] / k), int(a.shape[1] / k)
+            n = max(1, int(k))
+            b = a[:a.shape[0] // n * n, :a.shape[1] // n * n].reshape(a.shape[0] // n, n, a.shape[1] // n, n, 4).mean((1, 3)) if n > 1 else a
+            for sumbu, m in ((0, h), (1, w)):  # haluskan sisa pengecilan supaya garis miring tidak bergerigi
+                q = np.linspace(0, b.shape[sumbu] - 1, m)
+                i, j = np.floor(q).astype(int), np.ceil(q).astype(int)
+                f = (q - i).reshape((-1, 1, 1) if sumbu == 0 else (1, -1, 1)).astype(np.float32)
+                b = b.take(i, sumbu) * (1 - f) + b.take(j, sumbu) * f
+            return b[..., :3] * b[..., 3:] + np.array(alas, dtype=np.float32) * (1 - b[..., 3:])
+
+        def tengah(isi, w, h, alas):
+            u = np.ones((h, w, 3), dtype=np.float32) * np.array(alas, dtype=np.float32)
+            y, x = (h - isi.shape[0]) // 2, (w - isi.shape[1]) // 2
+            u[y:y + isi.shape[0], x:x + isi.shape[1]] = isi
+            return u
+
+        putih, hitam = (1, 1, 1), (.12, .14, .20)
+        kecil = np.concatenate([tengah(muat(160, w), T // 2, T, w) for w in (putih, hitam)], axis=1)
+        ubin = [tengah(muat(T, putih), T, T, putih), ubin[0], ubin[1], ubin[2], ubin[3], kecil]
+        lembar = np.zeros((2 * T + sela, 3 * T + 2 * sela, 3), dtype=np.float32)
+        for i, u in enumerate(ubin):
+            y, x = i // 3 * (T + sela), i % 3 * (T + sela)
+            lembar[y:y + T, x:x + T] = u
+        os.makedirs(os.path.dirname(tujuan), exist_ok=True)
+        tulis_png(lembar, tujuan)
+
+    def simpan(self, path=None, sudut=True):
         """Render ke karya/<id>. Mode draf (kecil, cepat) atau final diatur oleh 'ms gambar ... --final'."""
         path = path or os.environ["MSTOCK_KELUAR"]
         final = os.environ.get("MSTOCK_MODE") == "final"
@@ -609,7 +731,14 @@ class Adegan:
             im.file_format, im.color_mode, im.quality = "JPEG", "RGB", 96
 
         mulai = time.time()
-        self._setel_pajanan()
+        try:
+            self._setel_pajanan()
+        except RuntimeError as e:
+            if not gpu:
+                raise
+            print("GPU gagal saat render ukur (%s). Memakai CPU." % str(e).strip())
+            sc.cycles.device, gpu = "CPU", None
+            self._setel_pajanan()
         out = path + (".png" if self.transparan else ".jpg")
         mp = self.w * self.h / 1e6
         if final:
@@ -629,8 +758,13 @@ class Adegan:
             blend = os.path.join(os.path.dirname(os.path.dirname(path)), "gambar", os.path.basename(path) + ".blend")
             if os.path.isdir(os.path.dirname(blend)):
                 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True, copy=True)
+        lama = time.time() - mulai
+        if sudut:
+            tujuan = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau", os.path.basename(path) + "_sudut.png")
+            self._lembar_sudut(out, p, tujuan, 24 if gpu else 12)
+        self.perangkat, self.lama = gpu, lama
         print("%s | %s | %s | pajanan %+.1f | %.0f detik" % (
-            out, "final" if final else "draf", gpu or "CPU", sc.view_settings.exposure, time.time() - mulai))
+            out, "final" if final else "draf", gpu or "CPU", sc.view_settings.exposure, lama))
 
 
 def pakai_gpu(sc):
