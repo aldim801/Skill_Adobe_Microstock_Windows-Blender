@@ -1,0 +1,64 @@
+# Membuat adegan 3D yang layak jual dengan blkit
+
+## Kerangka skrip
+```python
+from blkit import *
+
+KRIM, KORAL, TEAL, KUNING, HIJAU = "#F6E7D8", "#E4694F", "#1F6F78", "#F6BD4E", "#6FAE86"
+a = Adegan("lanskap", latar=KRIM)                       # lanskap | persegi | potret | banner
+meja = kotak((4.2, 2.4, .22), (0, 0, 0), bahan("#C98F5A", "kayu"), bulat=.06, nama="table")
+z = atas(meja)
+cangkir = wadah([(.34, 0), (.42, .12), (.46, .78)], .05, (-.5, 0, z), bahan(TEAL, "keramik"), nama="cup")
+gagang = tabung([(-.06, 0, .62), (-.36, 0, .56), (-.36, 0, .24), (-.04, 0, .18)], .045, bahan(TEAL, "keramik"), pos=(-.92, 0, z))
+hati3d = ekstrusi(svgkit.hati(0, 0, 100), .8, .24, (.8, .2, z), bahan(KORAL, "plastik"), nama="heart")
+a.kamera(azimut=24, elevasi=20, lensa=70, isi=.74, geser=(.12, -.05))
+a.cahaya("lembut", arah=-42)
+a.simpan()
+```
+Sumbu: x kanan, y menjauh dari kamera, z atas. `pos` selalu titik tengah **alas** benda, jadi menumpuk cukup dengan `atas(benda_di_bawahnya)`.
+
+## Isi blkit
+- **Benda**: `kotak((x,y,z), pos, bhn, bulat)`, `silinder(r, t, r2=)`, `bola(r, skala=)`, `cincin(R, r)`, `putaran([(r,z),...], bulat=)` untuk benda bubut, `wadah([(r,z),...], tebal)` untuk cangkir/pot/mangkuk, `tabung([(x,y,z),...], r)` untuk gagang/tangkai/tali, `ekstrusi(bentuk2D, lebar, tebal, tegak=)`, `lembar([[(x,y,z),...],...], tebal)` untuk kain, payung, kelopak, dan kertas melengkung
+- **Bentuk 2D** lewat `svgkit`: `hati bintang daun gir perisai centang plus panah awan segi kotak lingkaran poligon gumpal`; bisa `.lubangi(...)`
+- **Susun**: `grup([..], pos, rot, skala)`, `salin(o, pos, rot, skala)`, `haluskan(o)`, `kurangi(o, pemotong)`, `atas(o)`, `batas(o)`
+- **Bahan**: `bahan(warna, jenis)` dengan jenis `doff plastik keramik tanahliat karet kertas kain logam kaca kayu pancar`
+- **Adegan**: `a.kamera(azimut, elevasi, lensa, isi, geser, blur, fokus, orto)`, `a.cahaya("lembut|terang|dramatis|senja", arah, pajanan)`, `a.panggung(warna)`, `a.simpan()`
+
+Kecerahan dan jarak kamera disetel otomatis. Baca `scripts/blkit.py` bila butuh urutan parameter, dan `contoh-adegan.py` untuk melihat satu adegan utuh (tekniknya saja, jangan konsepnya).
+Setiap `gambar` mencetak daftar benda; baris bertanda `<< melayang` atau `<< tenggelam` hampir selalu kesalahan posisi.
+
+## Yang membedakan karya jual dan render pemula
+1. **Satu cerita.** Bukan "cangkir di atas meja" tetapi "pagi tenang sebelum kerja". Dua sampai lima benda yang saling menjelaskan.
+2. **Tepi membulat di semua benda.** Tepi tajam sempurna adalah ciri render murahan. `bulat` 2-5% dari ukuran benda.
+3. **Bahan yang kontras.** Padukan minimal dua sifat: doff dengan mengilap, kayu dengan keramik. Semua plastik tampak seperti mainan.
+   Urat `kayu` cocok untuk papan dan balok; tongkat tipis lebih bersih dengan `doff` berwarna kayu.
+4. **Skala yang jujur.** Bandingkan dengan ukuran nyata sebelum menulis angka: cangkir 9 cm, buku 21 cm, laptop 32 cm.
+5. **Cahaya dari samping.** `arah` -35 sampai -60 memberi bentuk. Cahaya depan membuat benda datar.
+6. **Lensa 60-100.** Lensa pendek membuat benda tampak melengkung; `orto=True` dengan azimut 45 dan elevasi 35 untuk gaya isometrik.
+7. **Palet 4-6 warna**, latar lebih pucat daripada benda utama, satu warna aksen.
+8. **Variasi kecil.** Putar benda 3-12 derajat, jangan sejajarkan semuanya. Benda berulang diberi ukuran dan sudut berbeda.
+9. **Ruang teks.** `geser=(.25, 0)` memindahkan susunan ke kanan dan menyisakan ruang di kiri.
+10. **Detail khas.** Jahitan, tutup, label polos, tekukan, uap. Dua detail tepat lebih baik daripada sepuluh acak.
+
+## Per jenis
+- **adegan3d** (JPEG): still life dengan cerita. Pilihan utama.
+- **latar3d** (JPEG): susunan bentuk dengan ruang kosong terarah. Hindari podium kosong; kontributor melaporkan jenis itu sering ditolak karena terlalu mirip.
+- **objek3d** (PNG): `Adegan("persegi", transparan=True)`. Satu benda atau satu kelompok rapat. Tanpa lantai dan bayangan. Periksa `_gelap.png`.
+
+## Hindari
+Teks dan angka, wajah, tangan, hewan realistis, logo, layar dengan tampilan aplikasi yang dikenali, produk dengan bentuk khas
+milik merek (lihat bagian IP di `aturan-adobe.md`), dan model atau tekstur unduhan. Semua harus dibuat dari nol.
+
+## Kritik visual: cara menilai 1-5
+Lihat gambar besar **dan** `_kecil.png`. Nilai 3 berarti "ada yang mengganggu". Jangan memberi 4 bila kamu bisa menyebut
+perbaikan yang jelas; kerjakan dulu perbaikannya.
+
+| Kriteria | Pertanyaan |
+|---|---|
+| fokus | Dalam satu detik di ukuran kecil, jelas ini gambar apa? |
+| bentuk | Proporsi masuk akal, tidak ada benda saling menembus, melayang, atau patah? |
+| bahan | Setiap bahan dikenali? Kayu tampak kayu, logam memantulkan sesuatu? |
+| cahaya | Ada sisi terang dan gelap, bayangan menempel di alas, tidak ada bidang putih gosong? |
+| komposisi | Susunan seimbang, tidak ada benda terpotong canggung atau bertumpuk membingungkan? |
+| kerapian | Tidak ada bintik, segi-segi kasar, garis batas latar, atau tepi bergerigi? |
+| guna | Pembeli di brief benar-benar bisa langsung memakainya? |
