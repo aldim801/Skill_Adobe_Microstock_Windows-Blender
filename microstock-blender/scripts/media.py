@@ -1,0 +1,93 @@
+"""Bagian khusus Blender: baca hasil render, pratinjau, dan aturan teknis JPEG/PNG Adobe Stock."""
+import os
+
+try:
+    import numpy as np
+    import bpy  # noqa: F401
+except ImportError:
+    raise SystemExit("Jalankan lewat ms.cmd (Windows) atau ms.sh; skrip ini memakai Python milik Blender.")
+
+from blkit import baca_gambar, tulis_png
+
+EKSTENSI = [".jpg", ".png"]
+JENIS = {
+    "adegan3d": {"portal": "Illustrations", "catatan": "pilih Photos bila hasilnya tampak seperti foto kamera"},
+    "latar3d": {"portal": "Illustrations", "catatan": ""},
+    "objek3d": {"portal": "Illustrations", "catatan": "PNG transparan"},
+}
+KRITERIA = ["fokus", "bentuk", "bahan", "cahaya", "komposisi", "kerapian", "guna"]
+
+
+def _alas(a, warna):
+    """Tempelkan gambar transparan di atas warna polos."""
+    al = a[..., 3:4]
+    return a[..., :3] * al + np.array(warna, dtype=np.float32) * (1 - al)
+
+
+def _kecilkan(a, k):
+    h, w = a.shape[0] // k * k, a.shape[1] // k * k
+    return a[:h, :w].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3))
+
+
+def abu(path, w, h):
+    """Kecerahan rata-rata 0..255 pada kisi w x h."""
+    lum = _alas(baca_gambar(path), (1, 1, 1)) @ np.array([.299, .587, .114], dtype=np.float32) * 255
+    H, W = lum.shape
+    return [float(lum[y * H // h:(y + 1) * H // h, x * W // w:(x + 1) * W // w].mean()) for y in range(h) for x in range(w)]
+
+
+def pratinjau(path, dasar, it, saja_utama=False):
+    a = baca_gambar(path)
+    sisi = max(a.shape[:2])
+    besar = _kecilkan(a, max(1, round(sisi / 1600)))
+    out = [(dasar + ".png", _alas(besar, (1, 1, 1)))]
+    if not saja_utama:
+        # Ukuran kecil = tampilan di halaman pencarian Adobe. Karya harus terbaca di sini.
+        out.append((dasar + "_kecil.png", _alas(_kecilkan(a, max(1, round(sisi / 320))), (1, 1, 1))))
+        if it["jenis"] == "objek3d":
+            out.append((dasar + "_gelap.png", _alas(besar, (.12, .14, .2))))  # memperlihatkan sisa tepi putih
+    for f, x in out:
+        tulis_png(x, f)
+    return [f for f, _ in out]
+
+
+def periksa(path, it):
+    out = []
+    g = lambda m: out.append(("GAGAL", m))
+    p = lambda m: out.append(("PERIKSA", m))
+    if os.path.getsize(path) > 45e6:
+        g("file lebih dari 45 MB")
+    png = path.endswith(".png")
+    if png != (it["jenis"] == "objek3d"):
+        g("jenis %s harus berupa %s" % (it["jenis"], "PNG transparan" if it["jenis"] == "objek3d" else "JPEG"))
+    if os.path.exists(path[:-4] + (".jpg" if png else ".png")):
+        g("karya yang sama ada sebagai JPEG dan PNG; Adobe hanya mau salah satu")
+    a = baca_gambar(path)
+    h, w = a.shape[:2]
+    mp = w * h / 1e6
+    if mp < 4:
+        g("%d x %d = %.1f MP, masih draf; jalankan gambar dengan --final (minimal 4 MP)" % (w, h, mp))
+    elif mp > 100:
+        g("%.0f MP (maks. 100 MP)" % mp)
+    al = a[..., 3]
+    if png:
+        if al.min() > .02:
+            g("latar belum transparan")
+        else:
+            ys, xs = np.nonzero(al.max(axis=1) > .03)[0], np.nonzero(al.max(axis=0) > .03)[0]
+            sisa = (xs[0] / w, 1 - (xs[-1] + 1) / w, ys[0] / h, 1 - (ys[-1] + 1) / h)
+            if min(sisa) <= .001:
+                g("benda menyentuh tepi gambar, kemungkinan terpotong")
+            if min(sisa[0] + sisa[1], sisa[2] + sisa[3]) > .16:
+                p("ruang kosong di sekeliling benda terlalu lebar; Adobe meminta potongan rapat")
+    isi = a[..., :3][al > .5]
+    if len(isi):
+        lum = isi @ np.array([.2126, .7152, .0722], dtype=np.float32)
+        putih, hitam = float((isi.min(axis=1) > .995).mean()), float((lum < .02).mean())
+        if putih > .06:
+            p("%.0f%% bidang putih polos tanpa detail; turunkan pajanan" % (putih * 100))
+        if hitam > .35:
+            p("%.0f%% bidang hampir hitam; pastikan memang disengaja" % (hitam * 100))
+        if lum.std() < .05:
+            p("kontras sangat rendah; gambar bisa tampak kusam di ukuran kecil")
+    return out
