@@ -19,7 +19,8 @@ Bicara dengan pengguna dalam bahasa mereka. Judul dan keyword selalu bahasa Ingg
 `"$MS" status`; dari PowerShell `& "$MS" status`. Jalankan dari folder proyek pengguna:
 
 ```bash
-"$MS" status      # membuat ./produksi bila belum ada
+"$MS" tes         # hanya pertama kali di laptop ini: Blender, GPU, render kecil
+"$MS" status      # membuat ./produksi bila belum ada, menampilkan pelajaran
 "$MS" kalender    # acara yang jendela unggahnya terbuka
 ```
 - "Blender tidak ditemukan": tanyakan lokasi `blender.exe` lalu isi variabel `BLENDER_EXE`. Jangan mengunduh Blender tanpa izin pengguna.
@@ -49,13 +50,23 @@ Tulis `produksi/batch/<tanggal>-<nama>/brief.json`:
   "pembeli": "HR, perencana keuangan, toko kartu ucapan",
   "pemakaian": "undangan pensiun, artikel dana pensiun",
   "subjek": "kursi pantai, koper, jam weker, topi jerami",
+  "siluet": "kursi lipat miring di bawah payung lebar",
+  "warna_utama": "#E8674F",
   "komposisi": "still life tiga perempat dari kanan, ruang teks di kiri",
+  "detail": ["rusuk dan roda koper", "lengkung kain kursi", "lonceng jam weker"],
   "judul": "Beach chair with suitcase and clock for retirement concept",
   "keyword": ["retirement", "beach chair", "..."],
   "kategori": 12,
   "orang_atau_properti_fiktif": false
 }]}
 ```
+
+Empat ciri dipakai untuk memperkirakan apakah karya ini cukup baru: tema (`konsep` dan `subjek`), `siluet`, `warna_utama`, dan `komposisi`.
+Karya baru harus berbeda di **minimal 3 dari 4** ciri dari semua karya lama dan karya lain di batch ini. `cek-brief` membandingkannya
+sebelum ada yang digambar, jadi isi dengan jujur dan spesifik: `siluet` adalah garis luar benda utama ("persegi tegak dengan busur di
+atasnya"), `warna_utama` adalah warna benda utama (untuk `latar3d`, warna yang paling luas). `detail` berisi 2-5 bagian nyata yang membuat benda itu berfungsi;
+wajib untuk `adegan3d` dan `objek3d`.
+
 `id` menjadi nama file (maks. 26 karakter). Tulis judul dan 20-40 keyword sekarang, lalu cocokkan lagi setelah gambarnya jadi.
 Sertakan "3d render" atau "3d illustration" sebagai keyword. Isi `orang_atau_properti_fiktif` dengan `true` bila ada bangunan,
 ruangan, atau orang fiktif yang tampak nyata. Setiap karya beda subjek dan komposisi, bukan hanya warna atau sudut kamera.
@@ -74,10 +85,11 @@ menolak konten buatan orang lain walaupun gratis.
 "$MS" gambar <batch> <id>            # draf 1500 px untuk dikritik
 ```
 Baca daftar benda yang dicetak. Kamu tidak bisa melihat adegan 3D secara langsung, jadi daftar itu cara tercepat menemukan benda
-yang melayang, tenggelam, atau salah ukuran.
+yang melayang, tenggelam, saling menembus, atau salah ukuran.
 
 ### 4. Kritik, minimal dua putaran
-Buka semua PNG di `pratinjau/` yang disebut perintah tadi dengan alat baca gambar dan nilai dengan tabel di `gaya-3d.md`. Nilai seperti
+Buka semua PNG di `pratinjau/` yang disebut perintah tadi dengan alat baca gambar, mulai dari `_sudut.png` yang memperlihatkan adegan dari
+lima arah. Jawab audit bentuk di `gaya-3d.md`, lalu nilai dengan tabelnya. Nilai seperti
 pembeli yang sedang membandingkan dengan 20 gambar lain. Lalu catat dengan jujur:
 
 ```bash
@@ -121,6 +133,14 @@ ketentuannya melarang scraping dan akunlah taruhannya. Jangan menjanjikan karya 
 Batch berikutnya mengikuti data ini. Bila lebih dari separuh keputusan terakhir ditolak (minimal 8 keputusan), produksi direm otomatis.
 Bila pengguna sudah membahas penyebabnya dan ingin lanjut, isi `"rem_aktif": false` di `config.json`.
 
+### 9. Catat pelajaran
+Setelah kritik memperbaiki sebuah kesalahan, pengguna mengoreksi, atau Adobe menolak karya, tulis penyebabnya sebagai aturan yang bisa langsung dikerjakan:
+```bash
+"$MS" pelajaran "bantalan bando harus berhenti di atas buku" --kriteria bentuk --dari <id>
+```
+Tulis hanya yang bisa terulang di karya lain. `status` menampilkan semuanya di awal sesi berikutnya. Bila sebuah pelajaran terulang,
+catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untuk memasukkannya ke panduan skill ini.
+
 ## Render
 - GPU NVIDIA, AMD, dan Intel dideteksi sendiri. Tanpa GPU, final diturunkan ke sekitar 4,5 MP (tetap di atas batas 4 MP).
 - Patokan tanpa GPU (Intel i5 empat inti): draf 25-45 detik, final sekitar 3-8 menit per karya. Dengan GPU jauh lebih cepat.
@@ -134,6 +154,7 @@ produksi/
 ├── config.json         kuota (10 per minggu per laptop) dan ambang
 ├── portfolio.csv       riwayat semua karya
 ├── sidik.json          sidik gambar untuk cek kemiripan
+├── pelajaran.json      aturan dari kesalahan sebelumnya
 ├── batch/<batch>/      brief.json, gambar/, karya/, pratinjau/, ulasan.json
 └── siap-upload/<batch>/
 ```
