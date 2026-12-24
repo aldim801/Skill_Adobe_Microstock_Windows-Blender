@@ -5,7 +5,7 @@ description: Buat karya microstock Adobe Stock berupa render 3D dengan Blender d
 
 # Microstock Blender
 
-Hasil akhirnya satu folder berisi JPEG atau PNG, `metadata.csv`, dan petunjuk klik, siap diunggah pengguna ke Adobe Stock.
+Hasil akhirnya satu folder berisi JPEG dan PNG yang dipisah per format, CSV metadata untuk tiap format, dan petunjuk klik, siap diunggah pengguna ke Adobe Stock.
 Yang dibutuhkan hanya Blender 4.2 ke atas (disarankan 4.5 LTS). Python tidak perlu dipasang karena semua skrip memakai Python milik Blender.
 
 Dua hal menentukan nasib akun, dan seluruh alur ini dibangun untuk keduanya:
@@ -117,8 +117,13 @@ GAGAL harus diperbaiki di gambarnya, bukan di aturannya. PERIKSA berarti lihat s
 masuk paket dan memakai kuota.
 
 ### 7. Serahkan
-Tampilkan pratinjau karya ke pengguna dan sebutkan folder `produksi/siap-upload/<batch>/` berisi `file/`, `metadata.csv`,
-`CARA-UPLOAD.md` (termasuk centang **Created using generative AI tools**), dan `pratinjau.html`.
+Tampilkan pratinjau karya ke pengguna dan sebutkan folder `produksi/siap-upload/<batch>/` berisi:
+- `jpg/`: adegan dan latar, beserta `metadata_jpg.csv`
+- `png/`: objek transparan, beserta `metadata_png.csv`
+- `CARA-UPLOAD.md`: langkah klik, termasuk centang **Created using generative AI tools**
+- `pratinjau.html`: lembar untuk dilihat sebelum submit
+
+Folder format hanya muncul bila ada isinya. CSV dipisah supaya setiap baris punya file di folder yang sama.
 
 Pengguna sendiri yang login, mengunggah, dan menekan Submit. Jangan membuka atau membaca halaman Adobe secara otomatis;
 ketentuannya melarang scraping dan akunlah taruhannya. Jangan menjanjikan karya pasti diterima atau laku.
@@ -156,7 +161,7 @@ produksi/
 ├── sidik.json          sidik gambar untuk cek kemiripan
 ├── pelajaran.json      aturan dari kesalahan sebelumnya
 ├── batch/<batch>/      brief.json, gambar/, karya/, pratinjau/, ulasan.json
-└── siap-upload/<batch>/
+└── siap-upload/<batch>/   jpg/ dan png/ (gambar + metadata_<format>.csv), CARA-UPLOAD.md, pratinjau.html
 ```
 Pengguna yang memakai dua laptop dengan satu akun Adobe berbagi kuota 20 per minggu. Bila mereka punya folder tersinkron (OneDrive,
 Google Drive), arahkan `MSTOCK_DIR` di kedua laptop ke sana supaya riwayat dan cek kemiripannya menyatu, lalu naikkan `kuota_mingguan` jadi 20.
