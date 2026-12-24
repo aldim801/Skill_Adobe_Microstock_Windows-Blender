@@ -610,6 +610,14 @@ def cmd_cek(r, a):
     return 1 if GAGAL in lv else 0
 
 
+def per_format(items, ada):
+    """{'svg'|'jpg'|'png': [karya]}. Tiap format punya folder dan CSV sendiri di paket siap unggah."""
+    out = {}
+    for it in items:
+        out.setdefault(os.path.splitext(ada[it["id"]])[1][1:].lower(), []).append(it)
+    return out
+
+
 def cmd_paket(r, a):
     d = r.batch(a.batch)
     nama = os.path.basename(os.path.abspath(d))
@@ -630,23 +638,24 @@ def cmd_paket(r, a):
     out = os.path.join(r.root, "siap-upload", nama)
     if os.path.isdir(out):
         shutil.rmtree(out)  # folder hasil perintah ini sendiri, selalu bisa dibuat ulang dari batch/
-    os.makedirs(os.path.join(out, "file"))
+    for fmt, isi in per_format(lolos, ada).items():
+        os.makedirs(os.path.join(out, fmt))
+        with open(os.path.join(out, fmt, "metadata_%s.csv" % fmt), "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
+            for it in isi:
+                shutil.copy2(ada[it["id"]], os.path.join(out, fmt))
+                w.writerow([os.path.basename(ada[it["id"]]), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
     sidik = r.sidik()
-    with open(os.path.join(out, "metadata.csv"), "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
-        for it in lolos:
-            p = ada[it["id"]]
-            shutil.copy2(p, os.path.join(out, "file"))
-            w.writerow([os.path.basename(p), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
-            sidik[it["id"]] = semua[it["id"]]
-            if it["id"] not in lama:
-                rows.append({"id": it["id"], "batch": nama, "tanggal": dt.date.today().isoformat(), "status": "siap",
-                             "alasan": "", "terjual": "0"})
-            x = next(q for q in rows if q["id"] == it["id"])
-            x.update(konsep=it["konsep"], jenis=it["jenis"], judul=it["judul"], keyword="|".join(it["keyword"]),
-                     kategori=it["kategori"], file=os.path.basename(p),
-                     **{f: it.get(f, "") for f in ("subjek", "siluet", "warna_utama", "komposisi")})
+    for it in lolos:
+        sidik[it["id"]] = semua[it["id"]]
+        if it["id"] not in lama:
+            rows.append({"id": it["id"], "batch": nama, "tanggal": dt.date.today().isoformat(), "status": "siap",
+                         "alasan": "", "terjual": "0"})
+        x = next(q for q in rows if q["id"] == it["id"])
+        x.update(konsep=it["konsep"], jenis=it["jenis"], judul=it["judul"], keyword="|".join(it["keyword"]),
+                 kategori=it["kategori"], file=os.path.basename(ada[it["id"]]),
+                 **{f: it.get(f, "") for f in ("subjek", "siluet", "warna_utama", "komposisi")})
     r.simpan_porto(rows)
     tulis_json(r.f_sidik, sidik)
     tulis_panduan(out, d, lolos, ada, hasil)
@@ -656,9 +665,12 @@ def cmd_paket(r, a):
 
 
 def tulis_panduan(out, d, lolos, ada, hasil):
+    fmt = per_format(lolos, ada)
     L = ["# Cara unggah batch ini", "",
-         "1. Buka https://contributor.stock.adobe.com, pilih **Upload**, lalu seret semua isi folder `file/`.",
-         "2. Di tab **New**, tunggu pratinjau muncul, pilih **Upload CSV**, unggah `metadata.csv`, lalu klik **Refresh**.",
+         "1. Buka https://contributor.stock.adobe.com, pilih **Upload**, lalu seret gambarnya saja, tanpa file CSV: "
+         + ", ".join("%d file `.%s` di folder `%s/`" % (len(v), k, k) for k, v in fmt.items()) + ".",
+         "2. Di tab **New**, tunggu pratinjau muncul, pilih **Upload CSV**, unggah "
+         + ", lalu ".join("`%s/metadata_%s.csv`" % (k, k) for k in fmt) + ", kemudian klik **Refresh**.",
          "3. Pilih semua karya, lalu centang **Created using generative AI tools**. Ini wajib dan tidak bisa lewat CSV.",
          "4. Isi per karya sesuai tabel di bawah, periksa sekali lagi dengan mata sendiri, lalu klik **Submit**.", "",
          "Bahasa judul dan keyword di portal harus **English**.", "",
@@ -667,7 +679,7 @@ def tulis_panduan(out, d, lolos, ada, hasil):
         j = media.JENIS[it["jenis"]]
         cat = [j["catatan"]] if j["catatan"] else []
         cat += [m for lv, m in hasil[it["id"]] if lv == PERIKSA]
-        L.append("| %s | %s | %s | %s |" % (os.path.basename(ada[it["id"]]), j["portal"],
+        L.append("| %s | %s | %s | %s |" % ("%s/%s" % (os.path.splitext(ada[it["id"]])[1][1:].lower(), os.path.basename(ada[it["id"]])), j["portal"],
                                             "Centang" if it.get("orang_atau_properti_fiktif") else "Tidak perlu", "; ".join(cat) or "-"))
     L += ["", "Setelah ada kabar dari Adobe, beri tahu Claude karya mana yang diterima, ditolak (beserta alasannya), atau terjual.",
           "Catatan itu dipakai untuk memilih konsep berikutnya."]
