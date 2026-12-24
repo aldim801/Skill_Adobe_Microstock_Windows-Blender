@@ -1,13 +1,21 @@
 # Skill_Adobe_Microstock_Windows-Blender
 
-Backup skill Claude Code `microstock-blender`: membuat render 3D untuk Adobe Stock dengan Blender di Windows, dari konsep sampai folder siap unggah.
+Backup skill Claude Code `microstock-blender`: membuat gambar 3D untuk Adobe Stock dengan Blender di Windows, dari konsep sampai folder siap unggah.
+
+**Hasilnya selalu gambar diam (JPEG atau PNG). Skill ini tidak membuat video atau animasi, jadi tidak ada file MOV atau MP4.**
+
+| Jenis | Isinya | Format |
+|---|---|---|
+| Gambar 3D | Beberapa benda ditata dalam satu gambar, lengkap dengan latarnya | JPEG |
+| Gambar latar 3D | Latar untuk ditempeli teks atau produk | JPEG |
+| Objek 3D | Satu benda tanpa latar | PNG transparan |
 
 > Sudah diuji dengan Blender 4.5.18 di Mac tanpa GPU. Peluncur Windows (`ms.cmd`) dan render GPU belum pernah diuji.
 
 ## Contoh hasil
 Keduanya dirender saat menguji skill ini. Gambar di bawah hanya pratinjau kecil; hasil aslinya di atas 4 megapiksel.
 
-| Adegan 3D (JPEG) | Objek 3D (PNG transparan) |
+| Gambar 3D (JPEG) | Objek 3D (PNG transparan) |
 |---|---|
 | <img src="contoh/adegan-3d.jpg" width="480" alt="Kursi pantai, payung, koper, dan jam weker di pulau pasir"> | <img src="contoh/objek-3d.png" width="300" alt="Headphone melingkari buku tertutup"> |
 
@@ -37,10 +45,10 @@ kasih ide konsep 3D yang jendela unggahnya lagi terbuka sekarang
 bikin objek 3D transparan: celengan dengan tanaman tumbuh di atasnya, buat tema investasi
 ```
 ```text
-bikin adegan 3D meja kerja dari rumah, warnanya hangat, sisi kiri kosong buat teks
+bikin gambar 3D meja kerja dari rumah, warnanya hangat, sisi kiri kosong buat teks
 ```
 ```text
-bikin latar 3D abstrak buat presentasi perusahaan, warna biru dan krem
+bikin gambar latar 3D abstrak buat presentasi perusahaan, warna biru dan krem
 ```
 
 **Tes laptop dan catat pelajaran**
