@@ -1,11 +1,15 @@
 ---
 name: microstock-blender
-description: Buat karya microstock Adobe Stock berupa render 3D dengan Blender dari nol sampai siap unggah di laptop Windows - cari konsep dan niche, tulis brief, bangun adegan 3D lewat skrip, render, kritik visual, validasi aturan Adobe, cek kemiripan, judul dan keyword, CSV, folder siap upload. Pakai skill ini setiap kali pengguna menyebut microstock, Adobe Stock, contributor, "bikin konten stock", jual gambar 3D, render Blender untuk dijual, ilustrasi 3D, ikon atau objek 3D transparan, keyword atau CSV Adobe, atau mencatat karya yang diterima, ditolak, atau terjual, walaupun mereka tidak menyebut kata "skill". Untuk vektor SVG tanpa Blender di Mac, pakai microstock-vector.
+description: Buat karya microstock Adobe Stock berupa gambar 3D diam (JPEG dan PNG) dengan Blender dari nol sampai siap unggah di laptop Windows - cari konsep dan niche, tulis brief, susun benda 3D lewat skrip, render, kritik visual, validasi aturan Adobe, cek kemiripan, judul dan keyword, CSV, folder siap upload. Pakai skill ini setiap kali pengguna menyebut microstock, Adobe Stock, contributor, "bikin konten stock", jual gambar 3D, render Blender untuk dijual, ilustrasi 3D, ikon atau objek 3D transparan, keyword atau CSV Adobe, atau mencatat karya yang diterima, ditolak, atau terjual, walaupun mereka tidak menyebut kata "skill". Tidak membuat video, animasi, atau MOV. Untuk vektor SVG tanpa Blender di Mac, pakai microstock-vector.
 ---
 
 # Microstock Blender
 
 Hasil akhirnya satu folder berisi JPEG dan PNG yang dipisah per format, CSV metadata untuk tiap format, dan petunjuk klik, siap diunggah pengguna ke Adobe Stock.
+Semua hasilnya gambar diam. Bila pengguna meminta video, animasi, atau MOV, katakan skill ini tidak membuatnya.
+Kepada pengguna, sebut jenisnya "gambar 3D", "gambar latar 3D", atau "objek 3D transparan". Hindari kata "adegan" karena mudah disangka video;
+`adegan3d` hanya nama kode di brief.
+
 Yang dibutuhkan hanya Blender 4.2 ke atas (disarankan 4.5 LTS). Python tidak perlu dipasang karena semua skrip memakai Python milik Blender.
 
 Dua hal menentukan nasib akun, dan seluruh alur ini dibangun untuk keduanya:
@@ -76,7 +80,7 @@ ruangan, atau orang fiktif yang tampak nyata. Setiap karya beda subjek dan kompo
 ```
 Perbaiki sampai tidak ada GAGAL.
 
-### 3. Bangun adegan
+### 3. Susun gambar 3D
 Tulis satu skrip per karya di `batch/<batch>/gambar/<id>.py`. Kerangkanya ada di `gaya-3d.md`; skrip diawali
 `from blkit import *` dan diakhiri `a.simpan()`. Jangan memakai model, HDRI, atau tekstur unduhan, termasuk yang CC0: Adobe
 menolak konten buatan orang lain walaupun gratis.
@@ -118,7 +122,7 @@ masuk paket dan memakai kuota.
 
 ### 7. Serahkan
 Tampilkan pratinjau karya ke pengguna dan sebutkan folder `produksi/siap-upload/<batch>/` berisi:
-- `jpg/`: adegan dan latar, beserta `metadata_jpg.csv`
+- `jpg/`: gambar 3D dan gambar latar, beserta `metadata_jpg.csv`
 - `png/`: objek transparan, beserta `metadata_png.csv`
 - `CARA-UPLOAD.md`: langkah klik, termasuk centang **Created using generative AI tools**
 - `pratinjau.html`: lembar untuk dilihat sebelum submit
