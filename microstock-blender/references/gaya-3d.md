@@ -26,6 +26,8 @@ Sumbu: x kanan, y menjauh dari kamera, z atas. `pos` selalu titik tengah **alas*
 
 Kecerahan dan jarak kamera disetel otomatis. Baca `scripts/blkit.py` bila butuh urutan parameter, dan `contoh-adegan.py` untuk melihat satu adegan utuh (tekniknya saja, jangan konsepnya).
 Setiap `gambar` mencetak daftar benda; baris bertanda `<< melayang` atau `<< tenggelam` hampir selalu kesalahan posisi.
+Baris `menembus` berarti dua benda saling masuk. Itu wajar untuk tiang yang ditancapkan ke pasir, tetapi salah untuk dua benda padat.
+Bagian di dalam satu `grup` tidak dibandingkan satu sama lain, jadi grupkan per benda nyata, bukan seluruh adegan.
 
 ## Yang membedakan karya jual dan render pemula
 1. **Satu cerita.** Bukan "cangkir di atas meja" tetapi "pagi tenang sebelum kerja". Dua sampai lima benda yang saling menjelaskan.
@@ -49,8 +51,18 @@ Setiap `gambar` mencetak daftar benda; baris bertanda `<< melayang` atau `<< ten
 Teks dan angka, wajah, tangan, hewan realistis, logo, layar dengan tampilan aplikasi yang dikenali, produk dengan bentuk khas
 milik merek (lihat bagian IP di `aturan-adobe.md`), dan model atau tekstur unduhan. Semua harus dibuat dari nol.
 
+## Audit bentuk: jawab sebelum memberi nilai
+Buka `_sudut.png`. Baris atas: hasil jadi, tampak depan, tampak samping kanan. Baris bawah: tampak belakang, tampak atas, lalu ukuran
+kecil di atas putih dan gelap. Satu sudut kamera sering menyembunyikan kesalahan. Satu jawaban "tidak" berarti nilai `bentuk` paling tinggi 3.
+1. **Siluet asli.** Tampak depan dan samping terbaca seperti benda nyata, bukan gumpalan atau mainan?
+2. **Detail yang berfungsi.** Semua `detail` di brief terlihat? Koper punya roda, rusuk, dan gagang; kunci punya lubang dan gerigi.
+3. **Tanpa tempelan.** Tidak ada lencana, kilau, atau pelat bertumpuk yang tidak ada di benda aslinya?
+4. **Menempel kuat.** Gagang, kaki, roda, dan tutup menyentuh badannya dari semua sudut, tanpa celah udara?
+5. **Tidak saling menembus.** Tidak ada baris `menembus` yang tidak disengaja, dan tampak atas serta belakang bersih?
+6. **Bidang tetap terbaca.** Tepi membulat halus, tetapi sisi datarnya masih datar, tidak menggembung seperti bantal?
+
 ## Kritik visual: cara menilai 1-5
-Lihat gambar besar **dan** `_kecil.png`. Nilai 3 berarti "ada yang mengganggu". Jangan memberi 4 bila kamu bisa menyebut
+Lihat gambar besar, `_sudut.png`, **dan** `_kecil.png`. Nilai 3 berarti "ada yang mengganggu". Jangan memberi 4 bila kamu bisa menyebut
 perbaikan yang jelas; kerjakan dulu perbaikannya.
 
 | Kriteria | Pertanyaan |
@@ -62,3 +74,7 @@ perbaikan yang jelas; kerjakan dulu perbaikannya.
 | komposisi | Susunan seimbang, tidak ada benda terpotong canggung atau bertumpuk membingungkan? |
 | kerapian | Tidak ada bintik, segi-segi kasar, garis batas latar, atau tepi bergerigi? |
 | guna | Pembeli di brief benar-benar bisa langsung memakainya? |
+
+## Sumber
+Gagasan lembar banyak sudut, audit bentuk, dan aturan "beda di beberapa ciri" diadaptasi dari
+[blender-puffy-icons-skill](https://github.com/bagaspng/blender-puffy-icons-skill) (MIT, © Bagas Pangestu). Kodenya ditulis sendiri.
