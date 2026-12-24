@@ -11,6 +11,15 @@ Keduanya dirender saat menguji skill ini. Gambar di bawah hanya pratinjau kecil;
 |---|---|
 | <img src="contoh/adegan-3d.jpg" width="480" alt="Kursi pantai, payung, koper, dan jam weker di pulau pasir"> | <img src="contoh/objek-3d.png" width="300" alt="Headphone melingkari buku tertutup"> |
 
+Setiap render juga menghasilkan lembar banyak sudut seperti ini, supaya bagian yang melayang atau saling menembus ketahuan sebelum render final:
+
+<img src="contoh/lembar-sudut.png" width="640" alt="Headphone dan buku dilihat dari depan, samping, belakang, atas, dan dalam ukuran kecil">
+
+## Yang dijaga skill ini
+- **Tidak mengulang karya lama.** Tema, siluet, warna utama, dan komposisi dibandingkan dengan semua karya sebelumnya. Minimal 3 dari 4 harus berbeda, dicek sebelum menggambar.
+- **Bentuknya diaudit.** Siluet, detail yang berfungsi, dan sambungan diperiksa dari lima arah, minimal dua putaran kritik.
+- **Kesalahan jadi aturan.** Setiap kesalahan yang bisa terulang dicatat dan ditampilkan lagi di awal sesi berikutnya.
+
 ## Contoh prompt
 Tulis saja dengan bahasa biasa, tidak perlu hafal perintah. Skill juga bisa dipanggil langsung dengan `/microstock-blender`.
 Claude akan mengusulkan konsep dulu. Kalau kamu sudah menyebut topik atau bilang "terserah", ia langsung mengerjakan sampai folder siap unggah.
@@ -32,6 +41,14 @@ bikin adegan 3D meja kerja dari rumah, warnanya hangat, sisi kiri kosong buat te
 ```
 ```text
 bikin latar 3D abstrak buat presentasi perusahaan, warna biru dan krem
+```
+
+**Tes laptop dan catat pelajaran**
+```text
+tes laptop ini untuk skill microstock-blender
+```
+```text
+catat pelajaran: roda koper jangan sampai tenggelam di lantai
 ```
 
 **Mencatat kabar dari Adobe** (dipakai untuk memilih konsep berikutnya)
@@ -65,13 +82,18 @@ Sekali saja, sekitar 10 menit.
    C:\Users\NAMA_KAMU\.claude\skills\microstock-blender\SKILL.md
    ```
 4. **Buat folder kerja**, misalnya `Documents\Microstock`, dan buka folder itu di Claude Code.
-5. **Coba.** Mulai sesi baru, lalu ketik:
+5. **Tes laptopnya.** Mulai sesi baru, lalu ketik:
+   > tes laptop ini untuk skill microstock-blender
+
+   Claude memeriksa versi Blender, folder kerja, dan kartu grafis, lalu membuat satu render kecil. Hasilnya harus "SIAP dipakai".
+6. **Coba.** Masih di sesi yang sama, ketik:
    > bikin konten microstock 3D, konsepnya terserah kamu, 1 karya dulu
 
 ## Bila ada masalah
 | Gejala | Yang dilakukan |
 |---|---|
 | "Blender tidak ditemukan" | Beri tahu Claude lokasi `blender.exe`, atau pasang ulang di lokasi bawaan |
+| Tes tertulis GAGAL | Kirim barisnya ke Claude; pesannya menyebut apa yang harus diperbaiki |
 | Render sangat lama | Baris terakhir setiap render menyebut GPU atau CPU. Bila tertulis CPU padahal laptop punya GPU, perbarui driver-nya |
 | Blender macet saat mulai render | Minta Claude memakai `MSTOCK_CPU=1`; lebih lambat tetapi stabil |
 | Skill tidak terpanggil | Tutup dan buka lagi sesi Claude Code, lalu ketik `/microstock-blender` |
@@ -83,3 +105,7 @@ kedua laptop mengarahkan `MSTOCK_DIR` ke folder itu.
 
 Folder `produksi/` (karya, riwayat, dan data kemiripan) tidak ikut di backup ini.
 `scripts/mstock.py` dan `scripts/svgkit.py` sama persis dengan milik skill `microstock-vector`; ubah keduanya bersamaan.
+
+## Sumber
+Gagasan lembar banyak sudut, audit bentuk, dan aturan "beda di beberapa ciri" diadaptasi dari
+[blender-puffy-icons-skill](https://github.com/bagaspng/blender-puffy-icons-skill) (MIT, © Bagas Pangestu). Kodenya ditulis sendiri.
