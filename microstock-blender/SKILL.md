@@ -13,7 +13,7 @@ Kepada pengguna, sebut jenisnya "gambar 3D", "gambar latar 3D", atau "objek 3D t
 Yang dibutuhkan hanya Blender 4.2 ke atas (disarankan 4.5 LTS). Python tidak perlu dipasang karena semua skrip memakai Python milik Blender.
 
 Dua hal menentukan nasib akun, dan seluruh alur ini dibangun untuk keduanya:
-- **Akun diblokir terutama karena volume dan karya yang mirip.** Karena itu ada kuota, batas variasi, dan cek kemiripan. Jangan mengakalinya dengan mengubah `config.json` tanpa persetujuan pengguna.
+- **Karya yang mirip adalah penyebab blokir yang bisa dicegah saat membuat.** Karena itu ada batas variasi per tema dan cek kemiripan. Jangan mengakalinya dengan mengubah `config.json` tanpa persetujuan pengguna.
 - **Lolos cek otomatis tidak berarti layak dijual.** Karena itu kritik visual tidak bisa dilewati.
 
 Bicara dengan pengguna dalam bahasa mereka. Judul dan keyword selalu bahasa Inggris.
@@ -25,23 +25,19 @@ Bicara dengan pengguna dalam bahasa mereka. Judul dan keyword selalu bahasa Ingg
 ```bash
 "$MS" tes         # hanya pertama kali di komputer ini
 "$MS" mulai       # hanya pertama kali, dijalankan dari folder kerja pengguna
-"$MS" status      # awal setiap sesi: mode, kuota, antrean, pengingat, pelajaran
+"$MS" status      # awal setiap sesi: riwayat, info unggah, tema terpakai, pelajaran
 "$MS" kalender    # acara yang jendela unggahnya terbuka
 ```
 Satu komputer hanya punya satu ruang kerja, dan letaknya diingat. Perintah selalu memakai ruang kerja itu dari folder mana pun; `status`
 menampilkan lokasinya. Bila perintah bilang ruang kerja tidak ditemukan, cari foldernya bersama pengguna. Membuat yang baru berarti
-kehilangan riwayat, kuota, dan cek kemiripan.
+kehilangan riwayat dan cek kemiripan.
 
-**Mode uji dan produksi.** Ruang kerja baru selalu mulai di mode uji: karya diperiksa seperti biasa, tetapi tidak memakai kuota, tidak
-masuk antrean, dan tidak untuk diunggah. Jalankan `mode produksi` hanya bila pengguna bilang siap mengunggah sungguhan.
-
-Bila ada kendala:
-- "Blender tidak ditemukan": tanyakan lokasi `blender.exe` lalu isi variabel `BLENDER_EXE`. Jangan mengunduh Blender tanpa izin pengguna.
-- Di Mac atau Linux pakai `scripts/ms.sh` dengan cara yang sama.
+**Jumlah unggahan bukan urusan skill ini.** Tugas skill hanya membuat karya. Pengguna sendiri yang mengunggah dan memutuskan berapa banyak
+dan kapan. Jangan menolak, menunda, atau membatasi pembuatan karya karena jumlah unggahan, dan jangan menyuruh pengguna menunggu kabar
+Adobe dulu. Cukup sampaikan baris `Info unggah` sekali saat menyerahkan paket, tanpa mengulang-ulang peringatannya.
 
 Baca `references/aturan-adobe.md` dan `references/gaya-3d.md` sebelum membangun adegan. Baca `references/niche.md` saat memilih konsep.
-Bila `status` menampilkan REM, bahas alasan penolakannya dengan pengguna dulu; menambah karya saat banyak ditolak memperbesar risiko akun.
-Bila ada baris Ingatkan, sampaikan ke pengguna sebelum mengusulkan karya baru.
+Bila `status` menampilkan alasan penolakan, pakai itu untuk memperbaiki karya berikutnya. Bila ada baris Tanyakan, tanyakan kabarnya ke pengguna.
 
 ## Alur
 
@@ -147,7 +143,7 @@ susunan keyword sendiri.
 GAGAL harus diperbaiki di gambarnya, bukan di aturannya. PERIKSA berarti lihat sendiri lalu putuskan. TUNGGU berarti pengguna belum
 menyetujui drafnya. Setiap `cek` juga membuat `_banding.png`: karya ini di sebelah karya lama yang paling dekat. Buka gambarnya, karena
 mesin tidak mengerti makna dan bisa melewatkan ide yang sama yang digambar dengan cara lain. Hanya karya yang lolos yang
-masuk paket dan memakai kuota.
+masuk paket.
 
 ### 8. Serahkan
 Tampilkan pratinjau karya ke pengguna dan sebutkan folder `produksi/siap-upload/<batch>/` berisi:
@@ -170,10 +166,9 @@ ketentuannya melarang scraping dan akunlah taruhannya. Jangan menjanjikan karya 
 ```
 Batch berikutnya mengikuti data ini.
 
-- **Antrean.** Akun baru hanya boleh punya 5 karya yang menunggu kabar. Batasnya naik jadi 10 lalu 20 bila minimal 70% diterima.
-- **Rem.** Produksi berhenti bila 3 karya berturut-turut ditolak, atau lebih dari separuh dari minimal 6 keputusan terakhir. Bahas penyebabnya
-  dengan pengguna, sepakati perubahannya, lalu `lanjut "apa yang diubah"`. Rem menyala lagi sendiri bila penolakan baru menumpuk.
-- **Revisi.** Karya yang ditolak karena kualitas boleh dikirim ulang sekali, setelah penyebabnya diperbaiki dan dengan nama file baru:
+- **Info unggah.** `status` dan `paket` menampilkan jumlah unggahan 7 hari terakhir, yang masih menunggu, dan berapa yang diterima.
+  Semuanya keterangan untuk pengguna; tidak ada karya yang ditahan karenanya.
+- **Revisi.** Karya yang ditolak karena kualitas boleh dikirim ulang setelah penyebabnya diperbaiki dan dengan nama file baru:
   `revisi <id_lama> <id_baru>` menyiapkan batch-nya. Penolakan karena mirip atau IP tidak bisa direvisi; buat konsep baru.
 
 ### 10. Catat pelajaran
@@ -197,11 +192,10 @@ catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untu
 ## Ruang kerja
 ```
 produksi/
-├── config.json         mode, kuota (10 per 7 hari per laptop), dan ambang
+├── config.json         ambang kemiripan, batas variasi per tema, dan persetujuan draf
 ├── portfolio.csv       riwayat semua karya
 ├── sidik.json          jejak gambar dan skrip untuk cek kemiripan
 ├── pelajaran.json      aturan dari kesalahan sebelumnya
-├── rem.json            kapan rem dilepas dan apa yang diubah
 ├── cadangan/           riwayat dan zip skrip, dibuat otomatis (5 hari terakhir)
 ├── batch/<batch>/      brief.json, gambar/, karya/, pratinjau/, ulasan.json, setuju.json
 └── siap-upload/<batch>/   jpg/ dan png/ (gambar + metadata_<format>.csv), CARA-UPLOAD.md, pratinjau.html
@@ -213,5 +207,5 @@ Tanpa dihubungkan, laptop ini tidak tahu karya di laptop lain dan bisa membuat t
   menulis `riwayat-<laptop>.json` dan cadangannya sendiri di sana, dan membaca milik laptop lain.
 - **Manual**: salin `cadangan/riwayat-<laptop>.json` dari laptop lain, lalu `gabung <file>`. Ulangi setelah ada karya baru.
 
-Setelah terhubung, cek kemiripan, antrean, dan rem menghitung karya dari kedua laptop. Kuota tetap 10 per laptop. Cadangan di komputer yang
-sama tidak menolong bila laptopnya rusak, jadi sarankan folder tersinkron.
+Setelah terhubung, cek kemiripan dan info unggah menghitung karya dari kedua laptop. Cadangan di komputer yang sama
+tidak menolong bila laptopnya rusak, jadi sarankan folder tersinkron.
