@@ -43,6 +43,14 @@ Adobe membolehkan maks. 3 variasi per konsep; skill ini memakai 2. Yang **tidak*
 warna, tebal garis, dibalik, diputar, dipotong, diberi filter atau bayangan. Judul atau keyword yang sama persis di
 beberapa karya juga dinilai mirip. Pelanggaran berulang bisa berujung blokir permanen.
 
+Cek otomatis membandingkan gambar pada banyak geseran, ukuran, putaran, dan cermin, serta membandingkan skrip gambarnya. Yang tidak bisa
+dikenali mesin: ide yang sama yang digambar ulang dari nol. Untuk itu ada `_banding.png` dan aturan beda 3 dari 4 ciri.
+
+## Karya yang ditolak
+- Boleh dikirim ulang setelah penyebabnya diperbaiki, dengan nama file baru. Skill membatasinya sekali per karya, karena moderator forum
+  Adobe memperingatkan bahwa mengirim ulang berkali-kali dianggap spam.
+- Penolakan karena mirip atau IP tidak dibereskan dengan revisi. Buat konsep lain.
+
 ## IP
 Dilarang di gambar, judul, dan keyword: merek, logo, desain produk khas, seniman, tokoh nyata atau fiksi, karya kreatif,
 lembaga pemerintah, peristiwa berita. Aset gratis atau domain publik buatan orang lain juga ditolak, jadi semua bentuk
@@ -56,8 +64,8 @@ dibuat dari nol. Bentuk khas yang mudah terselip tanpa sadar:
 - bangunan terkenal, patung, tanda ikonik, kereta dan livery metro
 
 ## Akun
-Satu orang satu akun. Tidak ada scraping (ketentuan umum Adobe 6.18). Batas submit mingguan ada tetapi angkanya tidak
-diumumkan. Skill tidak login, tidak mengunggah, dan tidak menekan Submit.
+Satu orang satu akun. Tidak ada scraping (ketentuan umum Adobe 6.18). Batas submit ada tetapi angkanya tidak diumumkan; menurut
+moderator forum, tiap akun berbeda dan naik seiring karya diterima. Karena itu penolakan di awal merugikan. Skill tidak login, tidak mengunggah, dan tidak menekan Submit.
 
 ## Sumber (di bawah https://helpx.adobe.com/stock/contributor/)
 - submit-your-content/submit-vectors/technical-requirements-for-vector-submissions.html
@@ -68,3 +76,4 @@ diumumkan. Skill tidak login, tidak mengunggah, dan tidak menekan Submit.
 - manage-your-portfolio/csv-requirements-content.html
 - content-policies-guidelines/metadata/tips-effective-titles-keywords.html
 - content-moderation/common-reasons-content-refusal.html
+- help/reasons-for-content-rejection.html (kirim ulang dengan nama file baru)

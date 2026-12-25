@@ -25,9 +25,15 @@ Sumbu: x kanan, y menjauh dari kamera, z atas. `pos` selalu titik tengah **alas*
 - **Adegan**: `a.kamera(azimut, elevasi, lensa, isi, geser, blur, fokus, orto)`, `a.cahaya("lembut|terang|dramatis|senja", arah, pajanan)`, `a.panggung(warna)`, `a.simpan()`
 
 Kecerahan dan jarak kamera disetel otomatis. Baca `scripts/blkit.py` bila butuh urutan parameter, dan `contoh-adegan.py` untuk melihat satu adegan utuh (tekniknya saja, jangan konsepnya).
-Setiap `gambar` mencetak daftar benda; baris bertanda `<< melayang` atau `<< tenggelam` hampir selalu kesalahan posisi.
-Baris `menembus` berarti dua benda saling masuk. Itu wajar untuk tiang yang ditancapkan ke pasir, tetapi salah untuk dua benda padat.
-Bagian di dalam satu `grup` tidak dibandingkan satu sama lain, jadi grupkan per benda nyata, bukan seluruh adegan.
+Setiap `gambar` mencetak daftar benda dan memeriksa jarak antar permukaannya:
+- `<< melayang`: tidak tersambung ke lantai, langsung maupun lewat benda lain. `<< tenggelam`: menembus lantai.
+- `<< terpisah` (hanya `objek3d`): tidak menyentuh kelompok utama. Wajar untuk uap atau hati kecil, salah untuk cangkir yang
+  terangkat dari piringnya.
+- `<< saling menembus`: dua benda saling masuk. Wajar untuk tiang yang ditancapkan ke pasir, salah untuk dua benda padat.
+
+Semuanya menggagalkan `cek` sampai diperbaiki, atau dijelaskan di brief lewat `disengaja` dengan nama benda persis seperti yang dicetak.
+Bagian di dalam satu `grup` tidak dibandingkan satu sama lain, jadi grupkan per benda nyata, bukan seluruh adegan. Celah di dalam grup,
+misalnya antara gagang dan cangkir, hanya terlihat di `_sudut.png`.
 
 ## Yang membedakan karya jual dan render pemula
 1. **Satu cerita.** Bukan "cangkir di atas meja" tetapi "pagi tenang sebelum kerja". Dua sampai lima benda yang saling menjelaskan.
@@ -58,7 +64,7 @@ kecil di atas putih dan gelap. Satu sudut kamera sering menyembunyikan kesalahan
 2. **Detail yang berfungsi.** Semua `detail` di brief terlihat? Koper punya roda, rusuk, dan gagang; kunci punya lubang dan gerigi.
 3. **Tanpa tempelan.** Tidak ada lencana, kilau, atau pelat bertumpuk yang tidak ada di benda aslinya?
 4. **Menempel kuat.** Gagang, kaki, roda, dan tutup menyentuh badannya dari semua sudut, tanpa celah udara?
-5. **Tidak saling menembus.** Tidak ada baris `menembus` yang tidak disengaja, dan tampak atas serta belakang bersih?
+5. **Tidak saling menembus.** Tidak ada baris `<<` yang tidak disengaja, dan tampak atas serta belakang bersih?
 6. **Bidang tetap terbaca.** Tepi membulat halus, tetapi sisi datarnya masih datar, tidak menggembung seperti bantal?
 
 ## Kritik visual: cara menilai 1-5
