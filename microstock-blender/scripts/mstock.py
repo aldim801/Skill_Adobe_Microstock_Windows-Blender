@@ -28,10 +28,7 @@ import media  # noqa: E402
 REF = os.path.join(os.path.dirname(HERE), "references")
 GAGAL, TUNGGU, PERIKSA, OK = "GAGAL", "TUNGGU", "PERIKSA", "OK"  # TUNGGU = menunggu jawaban pengguna
 
-# Kuota 10 per laptop: dua laptop dengan satu akun Adobe = 20 per minggu, batas atas hasil riset.
 CONFIG = {
-    "mode": "uji",                  # uji = skill masih dikembangkan, karya tidak dihitung; produksi = untuk diunggah
-    "kuota_mingguan": 10,           # dalam 7 hari terakhir
     "maks_variasi_per_konsep": 2,
     "rupa_gagal": 0.76,             # diukur dengan 850 pasang gambar berbeda: tertinggi 0,74, 99% di bawah 0,64
     "rupa_periksa": 0.66,
@@ -43,7 +40,7 @@ CONFIG = {
 KOLOM = ["id", "batch", "tanggal", "konsep", "jenis", "judul", "keyword", "kategori",
          "file", "status", "alasan", "terjual", "subjek", "siluet", "warna_utama", "komposisi",
          "revisi_dari", "tgl_unggah", "tgl_putusan"]
-STATUS = ["uji", "siap", "diunggah", "diterima", "ditolak"]
+STATUS = ["siap", "diunggah", "diterima", "ditolak"]
 MESIN = {"darwin": "mac", "win32": "windows"}.get(sys.platform, sys.platform)
 TERDAFTAR = os.path.join(os.path.expanduser("~"), ".mstock.json")  # mencatat letak satu-satunya ruang kerja di komputer ini
 KATEGORI = {1: "Animals", 2: "Buildings and Architecture", 3: "Business", 4: "Drinks",
@@ -60,7 +57,7 @@ class Ruang:
         self.root = os.path.abspath(root)
         f = lambda *n: os.path.join(self.root, *n)
         self.f_config, self.f_porto, self.f_sidik = f("config.json"), f("portfolio.csv"), f("sidik.json")
-        self.f_pelajaran, self.f_rem = f("pelajaran.json"), f("rem.json")
+        self.f_pelajaran = f("pelajaran.json")
         self.d_lain, self.d_cadangan = f("riwayat-lain"), f("cadangan")
 
     def siapkan(self):
@@ -77,10 +74,6 @@ class Ruang:
             c.update({k: v for k, v in baca_json(self.f_config).items() if k in CONFIG})
         return c
 
-    @property
-    def uji(self):
-        return self.config["mode"] != "produksi"
-
     def atur(self, **ubah):
         tulis_json(self.f_config, {**self.config, **ubah})
 
@@ -88,7 +81,10 @@ class Ruang:
         if not os.path.exists(self.f_porto):
             return []
         with open(self.f_porto, newline="", encoding="utf-8") as f:
-            return [{k: x.get(k) or "" for k in KOLOM} for x in csv.DictReader(f)]
+            rows = [{k: x.get(k) or "" for k in KOLOM} for x in csv.DictReader(f)]
+        for x in rows:
+            x["status"] = "siap" if x["status"] == "uji" else x["status"]  # tanda dari versi lama yang punya mode uji
+        return rows
 
     def simpan_porto(self, rows):
         with open(self.f_porto + ".baru", "w", newline="", encoding="utf-8") as f:
@@ -111,9 +107,6 @@ class Ruang:
 
     def pelajaran(self):
         return baca_json(self.f_pelajaran) if os.path.exists(self.f_pelajaran) else []
-
-    def rem_dibahas(self):
-        return baca_json(self.f_rem) if os.path.exists(self.f_rem) else {"dibahas": [], "catatan": []}
 
     def lain(self):
         """Riwayat laptop lain: {mesin: {"tanggal", "karya", "sidik"}}. Hanya dibaca, tidak pernah ditulis dari sini."""
@@ -185,7 +178,7 @@ class Ruang:
 
 
 def cari_ruang(eksplisit):
-    """Satu komputer, satu ruang kerja. Tanpa ini, menjalankan skill dari folder lain memulai riwayat dan kuota dari nol."""
+    """Satu komputer, satu ruang kerja. Tanpa ini, menjalankan skill dari folder lain memulai riwayat dari nol."""
     if eksplisit:
         if not os.path.exists(os.path.join(eksplisit, "portfolio.csv")):
             sys.exit("Belum ada ruang kerja di %s. Jalankan perintah mulai dengan --dir yang sama." % eksplisit)
@@ -206,7 +199,7 @@ def cari_ruang(eksplisit):
         return Ruang(sini), "Ruang kerja didaftarkan: " + sini
     if daftar:
         sys.exit("Ruang kerja terdaftar tidak ditemukan: %s\nBila foldernya dipindah atau diganti nama, jalankan dari folder barunya. "
-                 "Jangan membuat yang baru, supaya riwayat dan kuota tidak hilang." % daftar)
+                 "Jangan membuat yang baru, supaya riwayat tidak hilang." % daftar)
     sys.exit("Belum ada ruang kerja di komputer ini. Buka folder kerja pengguna, lalu jalankan: mulai")
 
 
@@ -404,7 +397,7 @@ def cek_ciri(it):
     return out
 
 
-# ---------------------------------------------------------------- kuota, antrean, dan rem
+# ---------------------------------------------------------------- info unggah
 
 def tanggal(s):
     try:
@@ -413,59 +406,31 @@ def tanggal(s):
         return None
 
 
-def terpakai(rows, hari=None):
-    """Karya dalam 7 hari terakhir. Bukan minggu kalender, supaya Minggu dan Senin tidak jadi dua jatah. Karya uji tidak dihitung."""
-    hari = hari or dt.date.today()
-    t = [tanggal(r["tgl_unggah"]) or tanggal(r["tanggal"]) for r in rows if r["status"] != "uji"]
-    return sum(1 for x in t if x and 0 <= (hari - x).days < 7)
-
-
-def putusan(rows, tanpa=()):
+def putusan(rows):
     """Karya yang sudah diputuskan Adobe, urut dari yang terlama."""
-    return sorted((r for r in rows if r["status"] in ("diterima", "ditolak") and r["id"] not in tanpa), key=lambda r: r["tgl_putusan"])
+    return sorted((r for r in rows if r["status"] in ("diterima", "ditolak")), key=lambda r: r["tgl_putusan"])
 
 
 def porsi_diterima(p):
     return sum(r["status"] == "diterima" for r in p) / len(p) if p else 0.0
 
 
-def batas_antrean(rows):
-    """Berapa karya boleh menunggu kabar sekaligus. Akun baru mulai kecil; naik hanya bila banyak yang diterima."""
-    p = putusan(rows)
-    if len(p) < 5 or porsi_diterima(p) < .7:
-        return 5
-    return 20 if len(p) >= 20 else 10
+BATAS_ADOBE = ("Adobe punya batas kirim mingguan per akun yang angkanya tidak diumumkan. Untuk akun baru, 10-20 karya per minggu "
+               "adalah saran dari hasil riset, bukan aturan Adobe. Jumlahnya kamu yang menentukan.")
 
 
-def rem(rows, dibahas=()):
-    p = putusan(rows, dibahas)[-20:]
-    tolak = [r for r in p if r["status"] == "ditolak"]
-    beruntun = len(p) >= 3 and all(r["status"] == "ditolak" for r in p[-3:])
-    if not beruntun and not (len(p) >= 6 and len(tolak) / len(p) > .5):
-        return None
-    alasan = {}
-    for r in tolak:
-        alasan[r["alasan"] or "tanpa alasan"] = alasan.get(r["alasan"] or "tanpa alasan", 0) + 1
-    return "%d dari %d karya terakhir ditolak (%s)" % (
-        len(tolak), len(p), ", ".join("%s: %d" % x for x in sorted(alasan.items(), key=lambda x: -x[1])))
-
-
-def cek_kapasitas(r, items):
-    """Kuota, antrean, dan rem. Berlaku untuk karya yang belum tercatat, dan tidak berlaku di mode uji."""
-    if r.uji:
-        return []
-    rows, semua, cfg = r.porto(), r.semua(), r.config
-    tercatat = {x["id"] for x in rows if x["status"] != "uji"}
-    baru, out = [i for i in items if i["id"] not in tercatat], []
-    sisa = max(0, cfg["kuota_mingguan"] - terpakai(rows))
-    if len(baru) > sisa:
-        out.append((GAGAL, "%d karya baru, sisa kuota 7 hari ini %d" % (len(baru), sisa)))
-    tunggu, batas = sum(x["status"] in ("siap", "diunggah") for x in semua), batas_antrean(semua)
-    if baru and tunggu + len(baru) > batas:
-        out.append((GAGAL, "%d karya baru ditambah %d yang menunggu kabar Adobe melebihi batas %d. Tunggu hasilnya dulu; batas naik bila banyak yang diterima" % (len(baru), tunggu, batas)))
-    kena = rem(semua, r.rem_dibahas()["dibahas"])
-    if baru and kena:
-        out.append((GAGAL, "produksi direm: " + kena + ". Bahas penyebabnya dengan pengguna, lalu catat dengan perintah lanjut"))
+def info_unggah(semua):
+    """Keterangan saja. Pengguna sendiri yang mengunggah dan memutuskan jumlahnya, jadi tidak ada karya yang ditahan karena ini."""
+    hari, p = dt.date.today(), putusan(semua)
+    n = sum(1 for r in semua for t in [tanggal(r["tgl_unggah"])] if t and 0 <= (hari - t).days < 7)
+    out = ["%d karya diunggah dalam 7 hari terakhir, %d menunggu kabar Adobe" % (n, sum(r["status"] == "diunggah" for r in semua))]
+    if p:
+        alasan = {}
+        for r in p:
+            if r["status"] == "ditolak":
+                alasan[r["alasan"] or "tanpa alasan"] = alasan.get(r["alasan"] or "tanpa alasan", 0) + 1
+        out.append("%d dari %d karya yang sudah diputuskan diterima%s" % (sum(r["status"] == "diterima" for r in p), len(p), "; penolakan: " + ", ".join(
+            "%s %d" % x for x in sorted(alasan.items(), key=lambda x: -x[1])) if alasan else ""))
     return out
 
 
@@ -475,7 +440,7 @@ BUKAN_REVISI = re.compile(r"similar|mirip|spam|intellectual|\bip\b|trademark|mer
 
 
 def cek_revisi(it, rows, semua, d):
-    """Adobe membolehkan kirim ulang bila penyebabnya diperbaiki dan nama filenya baru. Skill ini membatasinya sekali."""
+    """Adobe membolehkan kirim ulang bila penyebabnya diperbaiki dan nama filenya baru."""
     lama = it.get("revisi_dari")
     if not lama:
         return []
@@ -484,12 +449,13 @@ def cek_revisi(it, rows, semua, d):
         return [(GAGAL, "revisi_dari harus id karya yang tercatat ditolak")]
     if BUKAN_REVISI.search(o["alasan"]):
         return [(GAGAL, "%s ditolak karena '%s'; itu tidak bisa dibereskan dengan revisi. Buat konsep baru" % (lama, o["alasan"]))]
+    out = []
     if o["revisi_dari"] or any(x["revisi_dari"] == lama and x["id"] != it["id"] for x in rows):
-        return [(GAGAL, "%s sudah pernah direvisi. Mengirim ulang berkali-kali dianggap spam; buat konsep baru" % lama)]
+        out.append((PERIKSA, "%s sudah pernah direvisi. Info: menurut moderator Adobe, mengirim ulang berkali-kali dianggap spam" % lama))
     a, b = semua.get(it["id"]), semua.get(lama)
     if a and b and kembar.mirip_rupa(kembar.Rupa(a["rupa"]), kembar.Rupa(b["rupa"])) > .97 and kembar.mirip_kode(a["kode"], b["kode"]) > .95:
-        return [(PERIKSA, "hampir sama dengan versi yang ditolak karena '%s'; pastikan penyebabnya benar-benar diperbaiki" % o["alasan"])]
-    return []
+        out.append((PERIKSA, "hampir sama dengan versi yang ditolak karena '%s'; pastikan penyebabnya benar-benar diperbaiki" % o["alasan"]))
+    return out
 
 
 # ---------------------------------------------------------------- kemiripan
@@ -544,34 +510,7 @@ def cmd_mulai(r, a):
     r.siapkan()
     if not a.dir:
         tulis_json(TERDAFTAR, {"ruang": root})
-    print("Ruang kerja siap: %s (mode %s)" % (root, r.config["mode"]))
-
-
-def cmd_mode(r, a):
-    if a.mode:
-        r.atur(mode=a.mode)
-    if r.uji:
-        print("Mode UJI: karya ditandai uji. Tidak memakai kuota, tidak masuk antrean, dan tidak untuk diunggah.")
-    else:
-        print("Mode PRODUKSI: kuota, antrean, dan rem berlaku.")
-        uji = [x["id"] for x in r.porto() if x["status"] == "uji"]
-        if uji:
-            print("%d karya uji tidak ikut otomatis. Yang ingin diunggah: jalankan paket lagi untuk batch-nya." % len(uji))
-
-
-def cmd_lanjut(r, a):
-    """Lepas rem setelah penyebab penolakan dibahas. Rem menyala lagi sendiri bila penolakan baru menumpuk."""
-    b, semua = r.rem_dibahas(), r.semua()
-    kena = rem(semua, b["dibahas"])
-    if not kena:
-        sys.exit("Produksi sedang tidak direm.")
-    if len(a.perubahan.strip()) < 20:
-        sys.exit("Tulis apa yang diubah supaya penolakan itu tidak terulang.")
-    b["dibahas"] = sorted({x["id"] for x in putusan(semua)})
-    b["catatan"].append({"tanggal": dt.date.today().isoformat(), "rem": kena, "perubahan": a.perubahan.strip()})
-    tulis_json(r.f_rem, b)
-    r.cadangkan()
-    print("Rem dilepas. Dicatat: " + a.perubahan.strip())
+    print("Ruang kerja siap: " + root)
 
 
 def cmd_bersama(r, a):
@@ -597,34 +536,25 @@ def cmd_gabung(r, a):
 
 def cmd_status(r, a):
     rows, semua, cfg, hari = r.porto(), r.semua(), r.config, dt.date.today()
-    n = terpakai(rows)
     print("Ruang kerja : " + r.root)
-    if r.uji:
-        print("Mode        : UJI (karya tidak memakai kuota atau antrean, dan tidak untuk diunggah)")
-    else:
-        print("Kuota       : %d dari %d terpakai dalam 7 hari terakhir" % (n, cfg["kuota_mingguan"]))
-        print("Antrean     : %d dari %d karya menunggu kabar Adobe" % (sum(x["status"] in ("siap", "diunggah") for x in semua), batas_antrean(semua)))
     hit = {s: sum(x["status"] == s for x in rows) for s in STATUS}
     print("Portofolio  : %d karya (%s)" % (len(rows), ", ".join("%s %d" % x for x in hit.items())))
+    for x in info_unggah(semua):
+        print("Info unggah : " + x)
     lain = r.lain()
     print("Laptop lain : " + (", ".join("%s %d karya (per %s)" % (m, len(x["karya"]), x["tanggal"][:10]) for m, x in lain.items())
                               or "belum terhubung; karya di sana tidak ikut dicek kemiripannya"))
     if not (cfg["folder_bersama"] and os.path.isdir(cfg["folder_bersama"])):
         print("Cadangan    : hanya di komputer ini (%s)" % r.d_cadangan)
-    for s, teks in (("siap", "belum diunggah"), ("diunggah", "belum ada kabar")):
-        x = [q for q in rows if q["status"] == s]
-        t = [tanggal(q["tgl_unggah"]) or tanggal(q["tanggal"]) for q in x]
-        t = [q for q in t if q]
-        if x and t and (hari - min(t)).days >= 3:
-            print("Ingatkan    : %d karya %s sejak %s: %s" % (len(x), teks, min(t), ", ".join(q["id"] for q in x[:6])))
+    x = [q for q in rows if q["status"] == "diunggah"]
+    t = [q for q in (tanggal(y["tgl_unggah"]) for y in x) if q]
+    if t and (hari - min(t)).days >= 3:
+        print("Tanyakan    : %d karya diunggah sejak %s dan belum ada kabarnya: %s" % (len(x), min(t), ", ".join(q["id"] for q in x[:6])))
     laku = sorted((x for x in rows if x["terjual"] not in ("", "0")), key=lambda x: -int(x["terjual"]))
     for x in laku[:5]:
         print("  terjual %3s  %s [%s]" % (x["terjual"], x["judul"], x["konsep"]))
     if semua:
         print("Tema terpakai: " + ", ".join(sorted({x["konsep"] for x in semua})))
-    kena = rem(semua, r.rem_dibahas()["dibahas"])
-    if kena:
-        print("REM         : " + kena)
     if r.pelajaran():
         print("Pelajaran dari karya sebelumnya (terapkan sebelum menggambar):")
         tampil_pelajaran(r.pelajaran())
@@ -743,7 +673,7 @@ def cmd_cek_brief(r, a):
     items, rows, cfg = baca_json(os.path.join(d, "brief.json"))["karya"], r.porto(), r.config
     terlarang, lama = muat_terlarang(), ringkas_porto(r.semua()) + r.tertunda(d)[0]
     gagal = 0
-    umum = cek_kapasitas(r, items)
+    umum = []
     if len({i["id"] for i in items}) != len(items):
         umum.append((GAGAL, "ada id yang dobel"))
     ids = {i["id"] for i in items}
@@ -977,10 +907,6 @@ def cmd_paket(r, a):
     if not lolos:
         print("Tidak ada karya yang bisa dikemas, paket tidak dibuat.")
         return 1
-    penuh = cek_kapasitas(r, lolos)
-    if penuh:
-        tampil("Paket tidak dibuat", penuh)
-        return 1
     out = os.path.join(r.root, "siap-upload", nama)
     if os.path.isdir(out):
         shutil.rmtree(out)  # folder hasil perintah ini sendiri, selalu bisa dibuat ulang dari batch/
@@ -992,33 +918,31 @@ def cmd_paket(r, a):
             for it in isi:
                 shutil.copy2(ada[it["id"]], os.path.join(out, fmt))
                 w.writerow([os.path.basename(ada[it["id"]]), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
-    sidik, status = {k: v for k, v in r.sidik().items()}, "uji" if r.uji else "siap"
+    sidik = dict(r.sidik())
     for it in lolos:
         sidik[it["id"]] = semua[it["id"]]
         if it["id"] not in lama:
             rows.append({"id": it["id"], "terjual": "0"})
         x = next(q for q in rows if q["id"] == it["id"])
-        if x.get("status") != status:  # baru, atau karya uji yang sekarang dikemas sungguhan
-            x.update(status=status, tanggal=dt.date.today().isoformat(), alasan="")
+        if x.get("status") != "siap":
+            x.update(status="siap", tanggal=dt.date.today().isoformat(), alasan="")
         x.update(batch=nama, konsep=it["konsep"], jenis=it["jenis"], judul=it["judul"], keyword="|".join(it["keyword"]),
                  kategori=it["kategori"], file=os.path.basename(ada[it["id"]]), revisi_dari=it.get("revisi_dari", ""),
                  **{f: it.get(f, "") for f in ("subjek", "siluet", "warna_utama", "komposisi")})
     r.simpan_porto(rows)
     tulis_json(r.f_sidik, sidik)
-    tulis_panduan(out, d, lolos, ada, hasil, r.uji)
+    tulis_panduan(out, d, lolos, ada, hasil, info_unggah(r.semua()))
     r.cadangkan()
-    print("\nPaket %s: %s (%d karya)" % ("UJI" if r.uji else "siap", out, len(lolos)))
-    print("Mode uji: jangan diunggah. Lihat pratinjau.html." if r.uji else "Lihat pratinjau.html, lalu ikuti CARA-UPLOAD.md")
+    print("\nPaket siap: %s (%d karya)" % (out, len(lolos)))
+    print("Lihat pratinjau.html, lalu ikuti CARA-UPLOAD.md")
+    for x in info_unggah(r.semua()):
+        print("Info unggah: " + x)
     return 0
 
 
-def tulis_panduan(out, d, lolos, ada, hasil, uji):
+def tulis_panduan(out, d, lolos, ada, hasil, info):
     fmt = per_format(lolos, ada)
-    L = ["# Cara unggah batch ini", ""]
-    if uji:
-        L += ["> **BATCH UJI, jangan diunggah.** Dibuat saat skill masih dikembangkan. Bila nanti ingin dipakai sungguhan, minta Claude",
-              "> beralih ke mode produksi lalu mengemas ulang batch ini.", ""]
-    L += [
+    L = ["# Cara unggah batch ini", "",
          "1. Buka https://contributor.stock.adobe.com, pilih **Upload**, lalu seret gambarnya saja, tanpa file CSV: "
          + ", ".join("%d file `.%s` di folder `%s/`" % (len(v), k, k) for k, v in fmt.items()) + ".",
          "2. Di tab **New**, tunggu pratinjau muncul, pilih **Upload CSV**, unggah "
@@ -1033,7 +957,8 @@ def tulis_panduan(out, d, lolos, ada, hasil, uji):
         cat += [m for lv, m in hasil[it["id"]] if lv == PERIKSA]
         L.append("| %s | %s | %s | %s |" % ("%s/%s" % (os.path.splitext(ada[it["id"]])[1][1:].lower(), os.path.basename(ada[it["id"]])), j["portal"],
                                             "Centang" if it.get("orang_atau_properti_fiktif") else "Tidak perlu", "; ".join(cat) or "-"))
-    L += ["", "Setelah ada kabar dari Adobe, beri tahu Claude karya mana yang diterima, ditolak (beserta alasannya), atau terjual.",
+    L += ["", "**Info:** " + "; ".join(info) + ". " + BATAS_ADOBE, "",
+          "Setelah ada kabar dari Adobe, beri tahu Claude karya mana yang diterima, ditolak (beserta alasannya), atau terjual.",
           "Catatan itu dipakai untuk memilih konsep berikutnya."]
     with open(os.path.join(out, "CARA-UPLOAD.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
@@ -1060,7 +985,7 @@ def cmd_catat(r, a):
         sys.exit("Tidak ada karya yang cocok di portfolio.csv")
     if a.hasil == "ditolak" and not a.alasan:
         sys.exit("Isi --alasan sesuai alasan dari Adobe, misalnya: similar content, quality issues")
-    if a.hasil in ("uji", "diunggah"):  # menyebut nama batch tidak boleh menghapus keputusan Adobe yang sudah tercatat
+    if a.hasil in ("siap", "diunggah"):  # menyebut nama batch tidak boleh menghapus keputusan Adobe yang sudah tercatat
         kena = [x for x in kena if x["status"] not in ("diterima", "ditolak") or x["id"] in ids or x["file"] in ids]
     hari = dt.date.today().isoformat()
     for x in kena:
@@ -1079,11 +1004,8 @@ def cmd_catat(r, a):
     print("%d karya dicatat: %s" % (len(kena), a.hasil))
     if a.hasil == "ditolak":
         print("Lihat lagi karyanya, cari penyebabnya, lalu catat dengan: pelajaran \"...\" --kriteria penolakan --dari <id>")
-        print("Bila penyebabnya kualitas dan bisa diperbaiki: revisi <id> <id_baru>. Hanya sekali per karya." if not BUKAN_REVISI.search(a.alasan)
+        print("Bila penyebabnya kualitas dan bisa diperbaiki: revisi <id> <id_baru>" if not BUKAN_REVISI.search(a.alasan)
               else "Penolakan jenis ini tidak bisa dibereskan dengan revisi; buat konsep baru.")
-    kena = rem(r.semua(), r.rem_dibahas()["dibahas"])
-    if kena:
-        print("REM: " + kena)
 
 
 def cmd_revisi(r, a):
@@ -1096,8 +1018,10 @@ def cmd_revisi(r, a):
     salah = cek_id(it, muat_terlarang()) + cek_revisi(it, rows, {}, asal)
     if a.baru in {x["id"] for x in rows}:
         salah.append((GAGAL, "id baru sudah dipakai"))
-    if salah:
-        sys.exit("Tidak bisa direvisi: " + "; ".join(m for _, m in salah))
+    if any(lv == GAGAL for lv, _ in salah):
+        sys.exit("Tidak bisa direvisi: " + "; ".join(m for lv, m in salah if lv == GAGAL))
+    for _, m in salah:
+        print(m)
     f = os.path.join(asal, "brief.json")
     brief = next((x for x in baca_json(f)["karya"] if x["id"] == a.lama), None) if os.path.exists(f) else None
     if not brief or not os.path.exists(berkas_skrip(asal, a.lama)):
@@ -1116,9 +1040,7 @@ def main(argv):
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("mulai", help="buat ruang kerja di folder ini, sekali per komputer")
     p.add_argument("--pindah", action="store_true", help="ganti ruang kerja yang sudah terdaftar"); p.set_defaults(f=cmd_mulai)
-    p = sp.add_parser("mode", help="lihat atau ganti mode uji/produksi")
-    p.add_argument("mode", nargs="?", choices=["uji", "produksi"]); p.set_defaults(f=cmd_mode)
-    sp.add_parser("status", help="mode, kuota, antrean, pengingat, rem, dan pelajaran").set_defaults(f=cmd_status)
+    sp.add_parser("status", help="riwayat, info unggah, tema terpakai, dan pelajaran").set_defaults(f=cmd_status)
     p = sp.add_parser("kalender", help="acara yang jendela unggahnya terbuka")
     p.add_argument("--tanggal"); p.set_defaults(f=cmd_kalender)
     for n, f, h in (("cek-brief", cmd_cek_brief, "periksa konsep dan metadata sebelum produksi"),
@@ -1138,8 +1060,6 @@ def main(argv):
     p.add_argument("--kata", required=True, help="jawaban pengguna, apa adanya"); p.set_defaults(f=cmd_setuju)
     p = sp.add_parser("revisi", help="siapkan perbaikan karya yang ditolak karena kualitas")
     p.add_argument("lama"); p.add_argument("baru"); p.set_defaults(f=cmd_revisi)
-    p = sp.add_parser("lanjut", help="lepas rem setelah penyebabnya dibahas")
-    p.add_argument("perubahan"); p.set_defaults(f=cmd_lanjut)
     p = sp.add_parser("bersama", help="simpan riwayat dan cadangan di folder OneDrive/Google Drive")
     p.add_argument("folder"); p.set_defaults(f=cmd_bersama)
     p = sp.add_parser("gabung", help="baca riwayat-<laptop>.json dari laptop lain")
@@ -1150,7 +1070,7 @@ def main(argv):
     p.add_argument("--hapus", type=int, metavar="NOMOR"); p.set_defaults(f=cmd_pelajaran)
     sp.add_parser("tes", help="periksa apakah komputer ini siap dipakai").set_defaults(f=cmd_tes)
     p = sp.add_parser("catat", help="catat hasil dari Adobe")
-    p.add_argument("hasil", choices=["uji", "diunggah", "diterima", "ditolak", "terjual"])
+    p.add_argument("hasil", choices=["siap", "diunggah", "diterima", "ditolak", "terjual"])
     p.add_argument("id", nargs="+", help="id, nama file, atau nama batch")
     p.add_argument("--alasan"); p.add_argument("--jumlah", type=int, default=1); p.set_defaults(f=cmd_catat)
     a = ap.parse_args(argv)
