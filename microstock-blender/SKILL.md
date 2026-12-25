@@ -188,7 +188,10 @@ catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untu
 - GPU NVIDIA, AMD, dan Intel dideteksi sendiri. Tanpa GPU, final diturunkan ke sekitar 4,5 MP (tetap di atas batas 4 MP).
 - Patokan tanpa GPU (Intel i5 empat inti): draf 0,5-1,5 menit, final sekitar 5-10 menit per karya. Dengan GPU jauh lebih cepat.
 - Baris terakhir setiap `gambar` menyebut perangkat dan lamanya. Pakai angka itu untuk memperkirakan sisa batch.
-- Isi variabel `MSTOCK_CPU=1` bila driver GPU bermasalah.
+- GPU laptop lama (contoh: GeForce 920MX) bisa kehabisan waktu di gambar yang berat: banyak benda, kaca, atau bahan tembus cahaya.
+  Karya itu otomatis diulang dengan CPU di Blender yang baru, dan finalnya langsung memakai CPU. Ini bukan kesalahan skrip gambarnya.
+  Patokan laptop itu: draf GPU sekitar 2 menit, draf berat di CPU sekitar 3,5 menit.
+- Isi variabel `MSTOCK_CPU=1` bila Blender berhenti tanpa pesan atau driver GPU bermasalah.
 - File `.blend` tersimpan di `gambar/` setiap kali final, supaya pengguna bisa membukanya di Blender sebagai file sumber.
 
 ## Ruang kerja
