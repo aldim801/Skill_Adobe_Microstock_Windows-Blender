@@ -10,7 +10,7 @@ Backup skill Claude Code `microstock-blender`: membuat gambar 3D untuk Adobe Sto
 | Gambar latar 3D | Latar untuk ditempeli teks atau produk | JPEG |
 | Objek 3D | Satu benda tanpa latar | PNG transparan |
 
-> Sudah diuji dari brief sampai paket dengan Blender 4.5.18 di Mac tanpa GPU. Peluncur Windows (`ms.cmd`), render GPU, dan unggah ke Adobe belum pernah diuji.
+> Sudah diuji dari brief sampai paket dengan Blender 4.5.18 di Mac tanpa GPU. Di Windows 10 dengan Blender 5.3.0, pemasangan, `ms.cmd`, dan render draf dengan GPU sudah jalan. Perbaikan terbaru untuk GPU yang kehabisan waktu dan cek benda yang saling menembus belum diuji di Blender asli. Unggah ke Adobe belum pernah diuji.
 
 ## Contoh hasil
 Keduanya dirender saat menguji skill ini. Gambar di bawah hanya pratinjau kecil; hasil aslinya di atas 4 megapiksel.
@@ -123,6 +123,7 @@ Sekali saja, sekitar 10 menit.
 | "Blender tidak ditemukan" | Beri tahu Claude lokasi `blender.exe`, atau pasang ulang di lokasi bawaan |
 | Tes tertulis GAGAL | Kirim barisnya ke Claude; pesannya menyebut apa yang harus diperbaiki |
 | Render sangat lama | Baris terakhir setiap render menyebut GPU atau CPU. Bila tertulis CPU padahal laptop punya GPU, perbarui driver-nya |
+| Muncul "Render GPU gagal" | Wajar di kartu grafis lama bila gambarnya berat. Karya itu otomatis diulang dengan CPU, jadi tunggu saja |
 | Blender macet saat mulai render | Minta Claude memakai `MSTOCK_CPU=1`; lebih lambat tetapi stabil |
 | Skill tidak terpanggil | Tutup dan buka lagi sesi Claude Code, lalu ketik `/microstock-blender` |
 
