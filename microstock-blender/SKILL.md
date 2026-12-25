@@ -20,18 +20,28 @@ Bicara dengan pengguna dalam bahasa mereka. Judul dan keyword selalu bahasa Ingg
 
 ## Persiapan
 `MS` = `${CLAUDE_SKILL_DIR}/scripts/ms.cmd`. File ini mencari Blender lalu menjalankan mesin skill. Dari Git Bash panggil
-`"$MS" status`; dari PowerShell `& "$MS" status`. Jalankan dari folder proyek pengguna:
+`"$MS" status`; dari PowerShell `& "$MS" status`. Setelah `mulai`, perintah bisa dijalankan dari folder mana pun:
 
 ```bash
-"$MS" tes         # hanya pertama kali di laptop ini: Blender, GPU, render kecil
-"$MS" status      # membuat ./produksi bila belum ada, menampilkan pelajaran
+"$MS" tes         # hanya pertama kali di komputer ini
+"$MS" mulai       # hanya pertama kali, dijalankan dari folder kerja pengguna
+"$MS" status      # awal setiap sesi: mode, kuota, antrean, pengingat, pelajaran
 "$MS" kalender    # acara yang jendela unggahnya terbuka
 ```
+Satu komputer hanya punya satu ruang kerja, dan letaknya diingat. Perintah selalu memakai ruang kerja itu dari folder mana pun; `status`
+menampilkan lokasinya. Bila perintah bilang ruang kerja tidak ditemukan, cari foldernya bersama pengguna. Membuat yang baru berarti
+kehilangan riwayat, kuota, dan cek kemiripan.
+
+**Mode uji dan produksi.** Ruang kerja baru selalu mulai di mode uji: karya diperiksa seperti biasa, tetapi tidak memakai kuota, tidak
+masuk antrean, dan tidak untuk diunggah. Jalankan `mode produksi` hanya bila pengguna bilang siap mengunggah sungguhan.
+
+Bila ada kendala:
 - "Blender tidak ditemukan": tanyakan lokasi `blender.exe` lalu isi variabel `BLENDER_EXE`. Jangan mengunduh Blender tanpa izin pengguna.
 - Di Mac atau Linux pakai `scripts/ms.sh` dengan cara yang sama.
 
 Baca `references/aturan-adobe.md` dan `references/gaya-3d.md` sebelum membangun adegan. Baca `references/niche.md` saat memilih konsep.
 Bila `status` menampilkan REM, bahas alasan penolakannya dengan pengguna dulu; menambah karya saat banyak ditolak memperbesar risiko akun.
+Bila ada baris Ingatkan, sampaikan ke pengguna sebelum mengusulkan karya baru.
 
 ## Alur
 
@@ -40,8 +50,8 @@ Usulkan 4-6 konsep dari `niche.md`, `kalender`, dan riwayat `portfolio.csv`. Pil
 ruangan kecil. Untuk masing-masing: pembeli, pemakaian, jenis (`adegan3d latar3d objek3d`), dan 2-3 frasa untuk dicek pengguna
 di stock.adobe.com. Beri rekomendasi.
 
-Ini satu-satunya titik persetujuan. Bila pengguna sudah menyebut topik atau berkata "terserah", pilih sendiri dan langsung lanjut.
-Setelah ini kerjakan sampai paket jadi tanpa bertanya lagi.
+Jangan mengulang tema yang tertulis di `Tema terpakai` pada `status`. Bila pengguna sudah menyebut topik atau berkata "terserah", pilih
+sendiri dan langsung lanjut sampai draf. Pengguna memutuskan dua kali: konsepnya di sini, dan drafnya di langkah 5.
 
 ### 2. Brief
 Tulis `produksi/batch/<tanggal>-<nama>/brief.json`:
@@ -86,7 +96,7 @@ Tulis satu skrip per karya di `batch/<batch>/gambar/<id>.py`. Kerangkanya ada di
 menolak konten buatan orang lain walaupun gratis.
 
 ```bash
-"$MS" gambar <batch> <id>            # draf 1500 px untuk dikritik
+"$MS" gambar <batch> <id>            # draf 1000-1500 px untuk dikritik
 ```
 Baca daftar benda yang dicetak. Kamu tidak bisa melihat adegan 3D secara langsung, jadi daftar itu cara tercepat menemukan benda
 yang melayang, tenggelam, saling menembus, atau salah ukuran.
@@ -99,28 +109,47 @@ pembeli yang sedang membandingkan dengan 20 gambar lain. Lalu catat dengan jujur
 ```bash
 "$MS" ulas <batch> <id> --nilai fokus=4,bentuk=3,bahan=4,cahaya=3,komposisi=4,kerapian=4,guna=4 --catatan "koper terlalu kecil; bayangan terlalu keras"
 ```
-Perbaiki skripnya, jalankan `gambar` lagi, nilai lagi. Setelah draf memuaskan, render ukuran penuh:
+Perbaiki skripnya, jalankan `gambar` lagi, nilai lagi. Karya lolos bila sudah dua putaran, semua nilai minimal 4, dan file tidak berubah
+setelah penilaian terakhir. Putaran hanya bertambah bila gambarnya berubah. Bila putaran keempat masih di bawah 4, ganti komposisinya
+atau buang karyanya.
 
+Baris `<<` tentang benda melayang, terpisah, tenggelam, atau menembus ikut diperiksa saat `cek` dan menggagalkan karya. Perbaiki posisinya. Bila memang
+disengaja, misalnya tiang yang ditancapkan ke pasir, jelaskan di brief: `"disengaja": {"umbrella | sand": "tiang ditancapkan ke pasir"}`.
+
+### 5. Tunjukkan draf, lalu berhenti
+Kamu yang menggambar dan kamu juga yang menilai, jadi nilaimu cenderung murah hati. Mata pengguna adalah pemeriksaan terakhir yang jujur.
+Tunjukkan pratinjau setiap karya beserta `_sudut.png`-nya, sebelum render `--final`. Bila ada alat untuk mengirim file, kirim PNG-nya, karena pengguna bisa sedang memantau
+dari perangkat lain. Sebut terus terang bagian yang masih kamu ragukan, tanyakan mana yang dipakai, dan tunggu jawabannya. Lalu catat:
+
+```bash
+"$MS" setuju <batch> <id> <id> --kata "oke, yang pintu dipakai"
+```
+`--kata` berisi jawaban pengguna apa adanya. Jangan mencatat persetujuan yang tidak pernah diberikan; bila di awal pengguna sudah meminta
+langsung jadi tanpa ditanya, tulis permintaan itu. Bila skrip gambarnya berubah sesudah disetujui, tunjukkan lagi. Langkah ini berhenti
+diwajibkan setelah 10 keputusan Adobe dengan minimal 70% diterima.
+
+Setelah disetujui, render ukuran penuh:
 ```bash
 "$MS" gambar <batch> <id> --final    # jalankan di latar belakang, bisa beberapa menit
 ```
 Lihat hasil final dan nilai sekali lagi, karena penilaian terikat pada isi file. Bintik, tepi kasar, dan detail kecil baru terlihat
-di ukuran penuh. Karya lolos bila sudah dua putaran, semua nilai minimal 4, dan file tidak berubah setelah penilaian terakhir.
-Bila putaran keempat masih di bawah 4, ganti komposisinya atau buang karyanya.
+di ukuran penuh.
 
-### 5. Metadata
+### 6. Metadata
 Bandingkan judul dan keyword di brief dengan gambar jadi. Hapus yang tidak terlihat. Pastikan tiap karya punya judul dan
 susunan keyword sendiri.
 
-### 6. Cek dan paket
+### 7. Cek dan paket
 ```bash
 "$MS" cek <batch>
 "$MS" paket <batch>
 ```
-GAGAL harus diperbaiki di gambarnya, bukan di aturannya. PERIKSA berarti lihat sendiri lalu putuskan. Hanya karya yang lolos yang
+GAGAL harus diperbaiki di gambarnya, bukan di aturannya. PERIKSA berarti lihat sendiri lalu putuskan. TUNGGU berarti pengguna belum
+menyetujui drafnya. Setiap `cek` juga membuat `_banding.png`: karya ini di sebelah karya lama yang paling dekat. Buka gambarnya, karena
+mesin tidak mengerti makna dan bisa melewatkan ide yang sama yang digambar dengan cara lain. Hanya karya yang lolos yang
 masuk paket dan memakai kuota.
 
-### 7. Serahkan
+### 8. Serahkan
 Tampilkan pratinjau karya ke pengguna dan sebutkan folder `produksi/siap-upload/<batch>/` berisi:
 - `jpg/`: gambar 3D dan gambar latar, beserta `metadata_jpg.csv`
 - `png/`: objek transparan, beserta `metadata_png.csv`
@@ -132,17 +161,22 @@ Folder format hanya muncul bila ada isinya. CSV dipisah supaya setiap baris puny
 Pengguna sendiri yang login, mengunggah, dan menekan Submit. Jangan membuka atau membaca halaman Adobe secara otomatis;
 ketentuannya melarang scraping dan akunlah taruhannya. Jangan menjanjikan karya pasti diterima atau laku.
 
-### 8. Catat hasil
+### 9. Catat hasil
 ```bash
 "$MS" catat diunggah <batch>
 "$MS" catat diterima <id> <id>
 "$MS" catat ditolak <id> --alasan "quality issues"
 "$MS" catat terjual <id> --jumlah 3
 ```
-Batch berikutnya mengikuti data ini. Bila lebih dari separuh keputusan terakhir ditolak (minimal 8 keputusan), produksi direm otomatis.
-Bila pengguna sudah membahas penyebabnya dan ingin lanjut, isi `"rem_aktif": false` di `config.json`.
+Batch berikutnya mengikuti data ini.
 
-### 9. Catat pelajaran
+- **Antrean.** Akun baru hanya boleh punya 5 karya yang menunggu kabar. Batasnya naik jadi 10 lalu 20 bila minimal 70% diterima.
+- **Rem.** Produksi berhenti bila 3 karya berturut-turut ditolak, atau lebih dari separuh dari minimal 6 keputusan terakhir. Bahas penyebabnya
+  dengan pengguna, sepakati perubahannya, lalu `lanjut "apa yang diubah"`. Rem menyala lagi sendiri bila penolakan baru menumpuk.
+- **Revisi.** Karya yang ditolak karena kualitas boleh dikirim ulang sekali, setelah penyebabnya diperbaiki dan dengan nama file baru:
+  `revisi <id_lama> <id_baru>` menyiapkan batch-nya. Penolakan karena mirip atau IP tidak bisa direvisi; buat konsep baru.
+
+### 10. Catat pelajaran
 Setelah kritik memperbaiki sebuah kesalahan, pengguna mengoreksi, atau Adobe menolak karya, tulis penyebabnya sebagai aturan yang bisa langsung dikerjakan:
 ```bash
 "$MS" pelajaran "bantalan bando harus berhenti di atas buku" --kriteria bentuk --dari <id>
@@ -152,7 +186,7 @@ catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untu
 
 ## Render
 - GPU NVIDIA, AMD, dan Intel dideteksi sendiri. Tanpa GPU, final diturunkan ke sekitar 4,5 MP (tetap di atas batas 4 MP).
-- Patokan tanpa GPU (Intel i5 empat inti): draf 25-45 detik, final sekitar 3-8 menit per karya. Dengan GPU jauh lebih cepat.
+- Patokan tanpa GPU (Intel i5 empat inti): draf 0,5-1,5 menit, final sekitar 5-10 menit per karya. Dengan GPU jauh lebih cepat.
 - Baris terakhir setiap `gambar` menyebut perangkat dan lamanya. Pakai angka itu untuk memperkirakan sisa batch.
 - Isi variabel `MSTOCK_CPU=1` bila driver GPU bermasalah.
 - File `.blend` tersimpan di `gambar/` setiap kali final, supaya pengguna bisa membukanya di Blender sebagai file sumber.
@@ -160,12 +194,21 @@ catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untu
 ## Ruang kerja
 ```
 produksi/
-├── config.json         kuota (10 per minggu per laptop) dan ambang
+├── config.json         mode, kuota (10 per 7 hari per laptop), dan ambang
 ├── portfolio.csv       riwayat semua karya
-├── sidik.json          sidik gambar untuk cek kemiripan
+├── sidik.json          jejak gambar dan skrip untuk cek kemiripan
 ├── pelajaran.json      aturan dari kesalahan sebelumnya
-├── batch/<batch>/      brief.json, gambar/, karya/, pratinjau/, ulasan.json
+├── rem.json            kapan rem dilepas dan apa yang diubah
+├── cadangan/           riwayat dan zip skrip, dibuat otomatis (5 hari terakhir)
+├── batch/<batch>/      brief.json, gambar/, karya/, pratinjau/, ulasan.json, setuju.json
 └── siap-upload/<batch>/   jpg/ dan png/ (gambar + metadata_<format>.csv), CARA-UPLOAD.md, pratinjau.html
 ```
-Pengguna yang memakai dua laptop dengan satu akun Adobe berbagi kuota 20 per minggu. Bila mereka punya folder tersinkron (OneDrive,
-Google Drive), arahkan `MSTOCK_DIR` di kedua laptop ke sana supaya riwayat dan cek kemiripannya menyatu, lalu naikkan `kuota_mingguan` jadi 20.
+
+### Dua laptop, satu akun Adobe
+Tanpa dihubungkan, laptop ini tidak tahu karya di laptop lain dan bisa membuat tema yang sama. Pilih salah satu, tanyakan ke pengguna:
+- **Folder tersinkron** (OneDrive atau Google Drive di kedua laptop): `bersama "<folder>"`, dijalankan di masing-masing laptop. Tiap laptop
+  menulis `riwayat-<laptop>.json` dan cadangannya sendiri di sana, dan membaca milik laptop lain.
+- **Manual**: salin `cadangan/riwayat-<laptop>.json` dari laptop lain, lalu `gabung <file>`. Ulangi setelah ada karya baru.
+
+Setelah terhubung, cek kemiripan, antrean, dan rem menghitung karya dari kedua laptop. Kuota tetap 10 per laptop. Cadangan di komputer yang
+sama tidak menolong bila laptopnya rusak, jadi sarankan folder tersinkron.
