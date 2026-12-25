@@ -29,11 +29,18 @@ Setiap `gambar` mencetak daftar benda dan memeriksa jarak antar permukaannya:
 - `<< melayang`: tidak tersambung ke lantai, langsung maupun lewat benda lain. `<< tenggelam`: menembus lantai.
 - `<< terpisah` (hanya `objek3d`): tidak menyentuh kelompok utama. Wajar untuk uap atau hati kecil, salah untuk cangkir yang
   terangkat dari piringnya.
-- `<< saling menembus`: dua benda saling masuk. Wajar untuk tiang yang ditancapkan ke pasir, salah untuk dua benda padat.
+- `<< saling menembus`: dua benda saling masuk. Wajar untuk tiang yang ditancapkan ke pasir, salah untuk dua benda padat. Batasnya ikut
+  ukuran benda yang lebih kecil. Tembusan tipis di bawah batas itu tidak dilaporkan, jadi tetap perbesar titik temu benda yang berdekatan.
 
 Semuanya menggagalkan `cek` sampai diperbaiki, atau dijelaskan di brief lewat `disengaja` dengan nama benda persis seperti yang dicetak.
 Bagian di dalam satu `grup` tidak dibandingkan satu sama lain, jadi grupkan per benda nyata, bukan seluruh adegan. Celah di dalam grup,
 misalnya antara gagang dan cangkir, hanya terlihat di `_sudut.png`.
+
+**Jangan biarkan dua permukaan berimpit.** Dua bagian yang sisinya berada di bidang yang sama berebut tampil dan menjadi bergerigi atau
+berbintik di ukuran penuh, sedangkan draf dan daftar benda tidak memperlihatkannya. Penyebab tersering: lebar atau tebal yang sama persis.
+- Bagian yang membungkus atau menempel dibuat lebih besar sekitar 1,5% per sisi: kop kalender 1.81 di atas papan 1.75, bukan 1.75 di atas 1.75.
+- Hiasan rata seperti garis kartu atau lubang kunci dibuat sedikit menonjol, sedikit masuk, atau menjadi satu bentuk dengan alasnya.
+- Setelah final, perbesar sisi samping dan sambungan setiap bagian yang bertumpuk sebelum menilai `kerapian`.
 
 ## Yang membedakan karya jual dan render pemula
 1. **Satu cerita.** Bukan "cangkir di atas meja" tetapi "pagi tenang sebelum kerja". Dua sampai lima benda yang saling menjelaskan.
