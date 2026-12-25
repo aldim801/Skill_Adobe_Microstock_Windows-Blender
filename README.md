@@ -10,7 +10,7 @@ Backup skill Claude Code `microstock-blender`: membuat gambar 3D untuk Adobe Sto
 | Gambar latar 3D | Latar untuk ditempeli teks atau produk | JPEG |
 | Objek 3D | Satu benda tanpa latar | PNG transparan |
 
-> Sudah diuji dengan Blender 4.5.18 di Mac tanpa GPU. Peluncur Windows (`ms.cmd`) dan render GPU belum pernah diuji.
+> Sudah diuji dari brief sampai paket dengan Blender 4.5.18 di Mac tanpa GPU. Peluncur Windows (`ms.cmd`), render GPU, dan unggah ke Adobe belum pernah diuji.
 
 ## Contoh hasil
 Keduanya dirender saat menguji skill ini. Gambar di bawah hanya pratinjau kecil; hasil aslinya di atas 4 megapiksel.
@@ -25,12 +25,23 @@ Setiap render juga menghasilkan lembar banyak sudut seperti ini, supaya bagian y
 
 ## Yang dijaga skill ini
 - **Tidak mengulang karya lama.** Tema, siluet, warna utama, dan komposisi dibandingkan dengan semua karya sebelumnya. Minimal 3 dari 4 harus berbeda, dicek sebelum menggambar.
+- **Salinan yang diedit tertangkap.** Gambar yang digeser, dipotong, diputar, dibalik, atau diganti warna tetap dikenali. Setiap cek juga membuat gambar perbandingan dengan karya lama yang paling dekat.
+- **Kamu yang memutuskan.** Claude menunjukkan drafnya dan menunggu jawabanmu. Karya tidak bisa dikemas sebelum kamu setuju.
 - **Bentuknya diaudit.** Siluet, detail yang berfungsi, dan sambungan diperiksa dari lima arah, minimal dua putaran kritik.
+- **Benda melayang atau saling menembus ditolak.** Jarak antar permukaan benda diukur di setiap render.
+- **Akun tidak dikejar volume.** Maksimal 10 karya per 7 hari di tiap laptop. Akun baru hanya boleh punya 5 karya yang menunggu kabar Adobe, dan produksi berhenti setelah 3 penolakan berturut-turut.
 - **Kesalahan jadi aturan.** Setiap kesalahan yang bisa terulang dicatat dan ditampilkan lagi di awal sesi berikutnya.
+
+## Mode uji dan mode produksi
+Ruang kerja baru selalu mulai di **mode uji**: karya diperiksa seperti biasa, tetapi tidak memakai kuota dan paketnya ditandai jangan diunggah.
+Kalau sudah siap mengunggah sungguhan:
+```text
+ganti ke mode produksi
+```
 
 ## Contoh prompt
 Tulis saja dengan bahasa biasa, tidak perlu hafal perintah. Skill juga bisa dipanggil langsung dengan `/microstock-blender`.
-Claude akan mengusulkan konsep dulu. Kalau kamu sudah menyebut topik atau bilang "terserah", ia langsung mengerjakan sampai folder siap unggah.
+Claude akan mengusulkan konsep dulu. Kalau kamu sudah menyebut topik atau bilang "terserah", ia langsung menggambar, lalu menunjukkan drafnya dan menunggu jawabanmu.
 
 **Mulai dari nol**
 ```text
@@ -69,6 +80,9 @@ retirement_beach_3d diterima, audiobook_object_3d ditolak alasannya quality issu
 ```text
 retirement_beach_3d laku 2 kali
 ```
+```text
+audiobook_object_3d ditolak karena kualitas, tolong siapkan revisinya
+```
 
 Setelah selesai, buka folder `produksi/siap-upload/<nama batch>/`. Isinya folder `jpg/` dan `png/` (gambar dan CSV-nya, dipisah per format), `pratinjau.html`,
 dan `CARA-UPLOAD.md`. Unggah dan klik Submit tetap kamu lakukan sendiri, dan jangan lupa centang **Created using generative AI tools**.
@@ -91,12 +105,17 @@ Sekali saja, sekitar 10 menit.
    ```
 4. **Buat folder kerja** `Documents\Microstock Windows`, lalu buka folder itu di Claude Code. Di Mac namanya `Microstock Mac`, supaya
    perintah tidak salah kirim saat sesinya dikendalikan dari jauh.
-5. **Tes laptopnya.** Mulai sesi baru, lalu ketik:
-   > tes laptop ini untuk skill microstock-blender
+5. **Tes laptopnya.** Mulai sesi baru di folder itu, lalu ketik:
+   > tes laptop ini untuk skill microstock-blender, lalu siapkan ruang kerjanya di folder ini
 
-   Claude memeriksa versi Blender, folder kerja, dan kartu grafis, lalu membuat satu render kecil. Hasilnya harus "SIAP dipakai".
+   Claude memeriksa versi Blender dan kartu grafis, membuat satu render kecil, lalu mendaftarkan folder ini sebagai satu-satunya ruang
+   kerja di laptop. Hasilnya harus "SIAP dipakai". Ruang kerja baru selalu mulai di **mode uji**, jadi karyanya tidak dihitung.
 6. **Coba.** Masih di sesi yang sama, ketik:
    > bikin konten microstock 3D, konsepnya terserah kamu, 1 karya dulu
+
+   Claude akan menunjukkan drafnya dan menunggu jawabanmu sebelum render ukuran penuh.
+7. **Kalau skill-nya sudah siap dipakai sungguhan**, ketik:
+   > ganti ke mode produksi
 
 ## Bila ada masalah
 | Gejala | Yang dilakukan |
@@ -108,12 +127,15 @@ Sekali saja, sekitar 10 menit.
 | Skill tidak terpanggil | Tutup dan buka lagi sesi Claude Code, lalu ketik `/microstock-blender` |
 
 ## Satu akun, dua laptop
-Mac dan Windows memakai akun Adobe yang sama, jadi batasnya digabung: 10 karya per minggu di tiap laptop, 20 total.
-Supaya cek kemiripan juga melihat karya dari laptop lain, simpan folder `produksi` di OneDrive atau Google Drive, lalu minta Claude di
-kedua laptop mengarahkan `MSTOCK_DIR` ke folder itu.
+Mac dan Windows memakai akun Adobe yang sama, jadi batasnya digabung: 10 karya per 7 hari di tiap laptop, 20 total.
+Supaya kedua laptop saling tahu karyanya dan punya cadangan, pakai satu folder OneDrive atau Google Drive yang tersinkron di keduanya.
+Di masing-masing laptop, ketik:
+```text
+hubungkan riwayat microstock ke folder <lokasi folder tersinkron>
+```
 
 Folder `produksi/` (karya, riwayat, dan data kemiripan) tidak ikut di backup ini.
-`scripts/mstock.py` dan `scripts/svgkit.py` sama persis dengan milik skill `microstock-vector`; ubah keduanya bersamaan.
+`scripts/mstock.py`, `scripts/kembar.py`, dan `scripts/svgkit.py` sama persis dengan milik skill `microstock-vector`; ubah keduanya bersamaan.
 
 ## Sumber
 Gagasan lembar banyak sudut, audit bentuk, dan aturan "beda di beberapa ciri" diadaptasi dari
