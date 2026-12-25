@@ -47,8 +47,8 @@ Cek otomatis membandingkan gambar pada banyak geseran, ukuran, putaran, dan cerm
 dikenali mesin: ide yang sama yang digambar ulang dari nol. Untuk itu ada `_banding.png` dan aturan beda 3 dari 4 ciri.
 
 ## Karya yang ditolak
-- Boleh dikirim ulang setelah penyebabnya diperbaiki, dengan nama file baru. Skill membatasinya sekali per karya, karena moderator forum
-  Adobe memperingatkan bahwa mengirim ulang berkali-kali dianggap spam.
+- Boleh dikirim ulang setelah penyebabnya diperbaiki, dengan nama file baru. Moderator forum Adobe
+  memperingatkan bahwa mengirim ulang berkali-kali dianggap spam.
 - Penolakan karena mirip atau IP tidak dibereskan dengan revisi. Buat konsep lain.
 
 ## IP
@@ -65,7 +65,8 @@ dibuat dari nol. Bentuk khas yang mudah terselip tanpa sadar:
 
 ## Akun
 Satu orang satu akun. Tidak ada scraping (ketentuan umum Adobe 6.18). Batas submit ada tetapi angkanya tidak diumumkan; menurut
-moderator forum, tiap akun berbeda dan naik seiring karya diterima. Karena itu penolakan di awal merugikan. Skill tidak login, tidak mengunggah, dan tidak menekan Submit.
+moderator forum, tiap akun berbeda dan naik seiring karya diterima. Karena itu penolakan di awal merugikan.
+Ini info untuk pengguna; skill tidak membatasi jumlah unggahan. Skill tidak login, tidak mengunggah, dan tidak menekan Submit.
 
 ## Sumber (di bawah https://helpx.adobe.com/stock/contributor/)
 - submit-your-content/submit-vectors/technical-requirements-for-vector-submissions.html
