@@ -3,6 +3,8 @@
 Semua bentuk dibuat dari nol. Satuan bebas; benda utama enaknya 1-3 satuan. Sumbu: x kanan, y menjauh dari kamera,
 z atas. `pos` selalu titik tengah ALAS benda, jadi benda dengan pos z=0 pasti menapak di lantai.
 """
+import hashlib
+import json
 import math
 import os
 import random  # noqa: F401  (dipakai skrip gambar lewat import *)
@@ -422,20 +424,29 @@ class _Padat:
         self.min, self.max = self.v.min(0), self.v.max(0)
         self._pohon = None
 
+    @property
+    def pohon(self):
+        self._pohon = self._pohon or BVHTree.FromPolygons([tuple(x) for x in self.v.tolist()], self.muka)
+        return self._pohon
+
+    def dekat(self, q, jarak, maks=600):
+        """Apakah ada titik q yang berjarak kurang dari jarak ke permukaan benda ini."""
+        q = q[((q > self.min - jarak) & (q < self.max + jarak)).all(1)]
+        return any(self.pohon.find_nearest(x, jarak)[0] is not None for x in q[::max(1, len(q) // maks)].tolist())
+
     def dalam(self, q, maks=300):
         """Jarak terdalam dari titik-titik q yang berada di dalam benda ini."""
         q = q[((q > self.min) & (q < self.max)).all(1)]
         if not len(q):
             return 0.0
-        self._pohon = self._pohon or BVHTree.FromPolygons([tuple(x) for x in self.v.tolist()], self.muka)
         arah, hasil = Vector((.5773, .5211, .6286)).normalized(), 0.0
         for x in q[::max(1, len(q) // maks)].tolist():
-            jarak = self._pohon.find_nearest(x)[3]
+            jarak = self.pohon.find_nearest(x)[3]
             if jarak is None or jarak <= hasil:
                 continue
             asal, potong = Vector(x), 0
             for _ in range(64):  # jumlah permukaan yang ditembus ganjil berarti titiknya di dalam
-                kena = self._pohon.ray_cast(asal, arah)[0]
+                kena = self.pohon.ray_cast(asal, arah)[0]
                 if kena is None:
                     break
                 potong, asal = potong + 1, kena + arah * 1e-4
@@ -444,10 +455,36 @@ class _Padat:
         return hasil
 
 
-def _tembus(akar, ambang):
-    """Pasangan benda (per grup) yang saling masuk lebih dalam dari ambang: [(nama, nama, dalam)]."""
+def _padatkan(akar):
+    """[(nama, bagian-bagiannya)] per benda atau grup."""
     bpy.context.view_layer.update()
     isi = [(o.name, [_Padat(x) for x in _turunan(o) if x.type in ("MESH", "CURVE") and not x.hide_render]) for o in akar]
+    return [x for x in isi if x[1]]
+
+
+def _lepas(isi, tembus, jarak, lantai):
+    """Benda yang tidak tersambung ke lantai, langsung maupun lewat benda lain. Jaraknya diukur antar permukaan, bukan antar kotak
+    pembatas, karena benda kecil sering berada di dalam kotak benda besar tanpa menyentuhnya. Tanpa lantai, acuannya benda terbesar."""
+    pasang = {frozenset(x[:2]) for x in tembus}
+    for i, (na, A) in enumerate(isi):
+        for nb, B in isi[i + 1:]:
+            if any((a.min - jarak < b.max).all() and (b.min - jarak < a.max).all() and (b.dekat(a.titik, jarak) or a.dekat(b.titik, jarak))
+                   for a in A for b in B):
+                pasang.add(frozenset((na, nb)))
+    if lantai:
+        sampai = {n for n, P in isi if min(q.min[2] for q in P) <= jarak}
+    else:
+        sampai = {max(isi, key=lambda x: float(np.prod(np.max([q.max for q in x[1]], 0) - np.min([q.min for q in x[1]], 0))))[0]} if isi else set()
+    maju = True
+    while maju:
+        baru = {n for p in pasang if p & sampai for n in p} - sampai
+        sampai |= baru
+        maju = bool(baru)
+    return {n for n, _ in isi} - sampai
+
+
+def _tembus(isi, ambang):
+    """Pasangan benda (per grup) yang saling masuk lebih dalam dari ambang: [(nama, nama, dalam)]."""
     out = []
     for i, (na, A) in enumerate(isi):
         for nb, B in isi[i + 1:]:
@@ -585,18 +622,32 @@ class Adegan:
         akar = [o for o in bpy.context.scene.objects if o.parent is None and not o.get("latar")
                 and o.type in ("MESH", "CURVE", "EMPTY")]
         info = [(o.name, *batas(o)) for o in akar if len(_titik(_turunan(o)))]
+        self.peringatan = []  # [(benda, masalah)], ikut menentukan lolos tidaknya karya di media.periksa
+        lantai = not self.transparan and self._pang["aktif"]
+        isi = _padatkan(akar)
+        tembus = _tembus(isi, .02 * R)
+        lepas = _lepas(isi, tembus, .012 * R, lantai)
         print("Benda (x, y, z terendah -> tertinggi):")
         for nama, a, b in info:
             catatan = ""
-            if not self.transparan and self._pang["aktif"]:
-                if a[2] < -.01 * R:
-                    catatan = "  << tenggelam di lantai %.2f" % -a[2]
-                elif a[2] > .012 * R and not any(m != nama and a[0] < q[0] and b[0] > s[0] and a[1] < q[1] and b[1] > s[1]
-                                                 and s[2] - .01 * R <= a[2] <= q[2] + .012 * R for m, s, q in info):
-                    catatan = "  << melayang, tidak menyentuh apa pun di bawahnya"
+            if lantai and a[2] < -.01 * R:
+                catatan = "  << tenggelam di lantai %.2f" % -a[2]
+            elif nama in lepas:
+                catatan = "  << melayang, tidak menyentuh apa pun" if lantai else "  << terpisah, tidak menyentuh benda lain"
+            if catatan:
+                self.peringatan.append((nama, catatan.strip(" <")))
             print("  %-22s x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f%s" % (nama[:22], a[0], b[0], a[1], b[1], a[2], b[2], catatan))
-        for m, n, d in _tembus(akar, .02 * R)[:12]:
+        for m, n, d in tembus[:12]:
             print("  << %s dan %s saling menembus sedalam %.2f; perbaiki kecuali memang ditancapkan" % (m, n, d))
+            self.peringatan.append(("%s | %s" % (m, n), "saling menembus sedalam %.2f" % d))
+
+    def _tulis_laporan(self, gambar, path):
+        with open(gambar, "rb") as f:
+            kunci = hashlib.sha256(f.read()).hexdigest()[:16]
+        d = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, os.path.basename(path) + "_laporan.json"), "w", encoding="utf-8") as f:
+            json.dump({"berkas": kunci, "peringatan": self.peringatan}, f, ensure_ascii=False, indent=2)
 
     # -- render
     def _render(self, path, persen, sampel):
@@ -760,6 +811,7 @@ class Adegan:
                 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True, copy=True)
         lama = time.time() - mulai
         if sudut:
+            self._tulis_laporan(out, path)
             tujuan = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau", os.path.basename(path) + "_sudut.png")
             self._lembar_sudut(out, p, tujuan, 24 if gpu else 12)
         self.perangkat, self.lama = gpu, lama

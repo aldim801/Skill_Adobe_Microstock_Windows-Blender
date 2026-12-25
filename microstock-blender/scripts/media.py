@@ -1,4 +1,6 @@
 """Bagian khusus Blender: baca hasil render, pratinjau, dan aturan teknis JPEG/PNG Adobe Stock."""
+import hashlib
+import json
 import os
 import tempfile
 
@@ -9,6 +11,7 @@ except ImportError:
     raise SystemExit("Jalankan lewat ms.cmd (Windows) atau ms.sh; skrip ini memakai Python milik Blender.")
 
 import blkit
+import kembar
 from blkit import baca_gambar, tulis_png
 
 EKSTENSI = [".jpg", ".png"]
@@ -31,11 +34,41 @@ def _kecilkan(a, k):
     return a[:h, :w].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3))
 
 
-def abu(path, w, h):
-    """Kecerahan rata-rata 0..255 pada kisi w x h."""
+def rupa(path, n):
+    """Gambar abu-abu kecil untuk cek kemiripan; sisi terpanjangnya n."""
     lum = _alas(baca_gambar(path), (1, 1, 1)) @ np.array([.299, .587, .114], dtype=np.float32) * 255
     H, W = lum.shape
-    return [float(lum[y * H // h:(y + 1) * H // h, x * W // w:(x + 1) * W // w].mean()) for y in range(h) for x in range(w)]
+    w, h = max(1, round(n * min(1, W / H))), max(1, round(n * min(1, H / W)))
+    return kembar.buat_rupa(w, h, [float(lum[y * H // h:(y + 1) * H // h, x * W // w:(x + 1) * W // w].mean()) for y in range(h) for x in range(w)])
+
+
+def lembar(gambar, out, sisi=700, sela=16):
+    """Jajarkan beberapa pratinjau PNG dalam satu gambar."""
+    kanvas = np.full((sisi, len(gambar) * sisi + (len(gambar) - 1) * sela, 3), .43, dtype=np.float32)
+    for i, f in enumerate(gambar):
+        a = _alas(baca_gambar(f), (1, 1, 1))
+        k = max(a.shape[:2]) / sisi
+        h, w = min(sisi, int(a.shape[0] / k)), min(sisi, int(a.shape[1] / k))
+        y, x = (np.arange(h) * k).astype(int), (np.arange(w) * k).astype(int)
+        y0, x0 = (sisi - h) // 2, i * (sisi + sela) + (sisi - w) // 2
+        kanvas[y0:y0 + h, x0:x0 + w] = a[y][:, x]
+    tulis_png(kanvas, out)
+
+
+def cek_laporan(path, it):
+    """Benda yang melayang, tenggelam, atau saling menembus saat render. Yang memang disengaja harus dijelaskan di brief."""
+    f = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau", os.path.basename(path)[:-4] + "_laporan.json")
+    if not os.path.exists(f):
+        return [("GAGAL", "laporan posisi benda belum ada; jalankan gambar lagi")]
+    with open(f, encoding="utf-8") as h:
+        lap = json.load(h)
+    with open(path, "rb") as h:
+        if lap["berkas"] != hashlib.sha256(h.read()).hexdigest()[:16]:
+            return [("GAGAL", "laporan posisi benda bukan dari gambar ini; jalankan gambar lagi")]
+    sengaja = {k: str(v) for k, v in (it.get("disengaja") or {}).items() if len(str(v).strip()) >= 10}
+    return [("PERIKSA", "%s: %s (disengaja: %s)" % (b, m, sengaja[b])) if b in sengaja else
+            ("GAGAL", '%s: %s. Perbaiki, atau bila memang disengaja isi "disengaja": {"%s": "alasannya"} di brief' % (b, m, b))
+            for b, m in lap["peringatan"]]
 
 
 def pratinjau(path, dasar, it, saja_utama=False):
@@ -82,7 +115,7 @@ def tes():
 
 
 def periksa(path, it):
-    out = []
+    out = cek_laporan(path, it)
     g = lambda m: out.append(("GAGAL", m))
     p = lambda m: out.append(("PERIKSA", m))
     if os.path.getsize(path) > 45e6:
