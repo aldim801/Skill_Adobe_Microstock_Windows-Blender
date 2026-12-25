@@ -29,15 +29,8 @@ Setiap render juga menghasilkan lembar banyak sudut seperti ini, supaya bagian y
 - **Kamu yang memutuskan.** Claude menunjukkan drafnya dan menunggu jawabanmu. Karya tidak bisa dikemas sebelum kamu setuju.
 - **Bentuknya diaudit.** Siluet, detail yang berfungsi, dan sambungan diperiksa dari lima arah, minimal dua putaran kritik.
 - **Benda melayang atau saling menembus ditolak.** Jarak antar permukaan benda diukur di setiap render.
-- **Akun tidak dikejar volume.** Maksimal 10 karya per 7 hari di tiap laptop. Akun baru hanya boleh punya 5 karya yang menunggu kabar Adobe, dan produksi berhenti setelah 3 penolakan berturut-turut.
+- **Jumlah unggahan terserah kamu.** Skill hanya membuat karyanya. Jumlah unggahan 7 hari terakhir dan saran untuk akun baru ditampilkan sebagai info, tidak ada karya yang ditahan.
 - **Kesalahan jadi aturan.** Setiap kesalahan yang bisa terulang dicatat dan ditampilkan lagi di awal sesi berikutnya.
-
-## Mode uji dan mode produksi
-Ruang kerja baru selalu mulai di **mode uji**: karya diperiksa seperti biasa, tetapi tidak memakai kuota dan paketnya ditandai jangan diunggah.
-Kalau sudah siap mengunggah sungguhan:
-```text
-ganti ke mode produksi
-```
 
 ## Contoh prompt
 Tulis saja dengan bahasa biasa, tidak perlu hafal perintah. Skill juga bisa dipanggil langsung dengan `/microstock-blender`.
@@ -109,13 +102,11 @@ Sekali saja, sekitar 10 menit.
    > tes laptop ini untuk skill microstock-blender, lalu siapkan ruang kerjanya di folder ini
 
    Claude memeriksa versi Blender dan kartu grafis, membuat satu render kecil, lalu mendaftarkan folder ini sebagai satu-satunya ruang
-   kerja di laptop. Hasilnya harus "SIAP dipakai". Ruang kerja baru selalu mulai di **mode uji**, jadi karyanya tidak dihitung.
+   kerja di laptop. Hasilnya harus "SIAP dipakai".
 6. **Coba.** Masih di sesi yang sama, ketik:
    > bikin konten microstock 3D, konsepnya terserah kamu, 1 karya dulu
 
    Claude akan menunjukkan drafnya dan menunggu jawabanmu sebelum render ukuran penuh.
-7. **Kalau skill-nya sudah siap dipakai sungguhan**, ketik:
-   > ganti ke mode produksi
 
 ## Bila ada masalah
 | Gejala | Yang dilakukan |
@@ -128,7 +119,6 @@ Sekali saja, sekitar 10 menit.
 | Skill tidak terpanggil | Tutup dan buka lagi sesi Claude Code, lalu ketik `/microstock-blender` |
 
 ## Satu akun, dua laptop
-Mac dan Windows memakai akun Adobe yang sama, jadi batasnya digabung: 10 karya per 7 hari di tiap laptop, 20 total.
 Supaya kedua laptop saling tahu karyanya dan punya cadangan, pakai satu folder OneDrive atau Google Drive yang tersinkron di keduanya.
 Di masing-masing laptop, ketik:
 ```text
