@@ -8,6 +8,7 @@ import json
 import math
 import os
 import random  # noqa: F401  (dipakai skrip gambar lewat import *)
+import subprocess
 import sys
 import tempfile
 import time
@@ -411,48 +412,120 @@ class _Padat:
         a = np.empty(n * 3, dtype=np.float32)
         me.vertices.foreach_get("co", a)
         M = np.array(ev.matrix_world)
-        self.v = a.reshape(n, 3) @ M[:3, :3].T + M[:3, 3]
-        self.muka = [tuple(f.vertices) for f in me.polygons]
-        e = np.empty(len(me.edges) * 2, dtype=np.int32)
-        me.edges.foreach_get("vertices", e)
+        muka = [tuple(f.vertices) for f in me.polygons]
         ev.to_mesh_clear()
-        titik = [self.v]
-        if n < 1500:  # balok panjang hanya punya titik di ujungnya, jadi rusuknya ikut diambil sampelnya
-            e = e.reshape(-1, 2)
-            titik += [self.v[e[:, 0]] * (1 - t) + self.v[e[:, 1]] * t for t in (.2, .4, .6, .8)]
-        self.titik = np.concatenate(titik)
-        self.min, self.max = self.v.min(0), self.v.max(0)
-        self._pohon = None
+        self._isi(a.reshape(n, 3) @ M[:3, :3].T + M[:3, 3], muka)
+
+    def _isi(self, v, muka):
+        self.v, self.muka = v, muka
+        self.min, self.max = v.min(0), v.max(0)
+        self._pohon = self._tri = self._titik = self._selubung = self._tebal = None
 
     @property
     def pohon(self):
         self._pohon = self._pohon or BVHTree.FromPolygons([tuple(x) for x in self.v.tolist()], self.muka)
         return self._pohon
 
-    def dekat(self, q, jarak, maks=600):
-        """Apakah ada titik q yang berjarak kurang dari jarak ke permukaan benda ini."""
-        q = q[((q > self.min - jarak) & (q < self.max + jarak)).all(1)]
-        return any(self.pohon.find_nearest(x, jarak)[0] is not None for x in q[::max(1, len(q) // maks)].tolist())
+    @property
+    def segitiga(self):
+        if self._tri is None:
+            i = [(f[0], b, c) for f in self.muka for b, c in zip(f[1:], f[2:])]
+            self._tri = self.v[np.array(i, dtype=int).reshape(-1, 3)]
+        return self._tri
 
-    def dalam(self, q, maks=300):
-        """Jarak terdalam dari titik-titik q yang berada di dalam benda ini."""
-        q = q[((q > self.min) & (q < self.max)).all(1)]
-        if not len(q):
-            return 0.0
-        arah, hasil = Vector((.5773, .5211, .6286)).normalized(), 0.0
-        for x in q[::max(1, len(q) // maks)].tolist():
-            jarak = self.pohon.find_nearest(x)[3]
-            if jarak is None or jarak <= hasil:
-                continue
+    @property
+    def titik(self):
+        """(titik sudut, titik yang disebar merata di permukaan). Dinding mangkuk atau balok panjang hanya punya titik sudut di
+        ujungnya, jadi tanpa titik sebar benda yang menembus bagian tengahnya tidak ketahuan."""
+        if self._titik is None:
+            t = self.segitiga
+            luas = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) if len(t) else np.zeros(0)
+            if luas.sum() > 0:
+                acak = np.random.default_rng(7)  # tetap, supaya laporan adegan yang sama tidak berubah-ubah
+                t = t[acak.choice(len(t), 4000, p=luas / luas.sum())]
+                u, w = acak.random((2, 4000, 1))
+                lipat = u + w > 1
+                u, w = np.where(lipat, 1 - u, u), np.where(lipat, 1 - w, w)
+                sebar = t[:, 0] * (1 - u - w) + t[:, 1] * u + t[:, 2] * w
+            else:
+                sebar = np.zeros((0, 3))
+            self._titik = (self.v, sebar)
+        return self._titik
+
+    def _sekitar(self, lain, jarak, maks):
+        """Titik benda lain yang berada di kotak pembatas benda ini."""
+        out = []
+        for q in lain.titik:
+            q = q[((q > self.min - jarak) & (q < self.max + jarak)).all(1)]
+            out.append(q[::max(1, math.ceil(len(q) / maks))])
+        return np.concatenate(out)
+
+    def dekat(self, lain, jarak):
+        """Apakah permukaan benda lain berjarak kurang dari jarak ke permukaan benda ini."""
+        return any(self.pohon.find_nearest(x, jarak)[0] is not None for x in self._sekitar(lain, jarak, 500).tolist())
+
+    def _ganjil(self, x):
+        """Saringan cepat: sinar dari titik di dalam benda menembus permukaan sebanyak bilangan ganjil."""
+        for arah in (Vector((.5773, .5211, .6286)).normalized(), Vector((-.3127, .7411, -.5941)).normalized()):
             asal, potong = Vector(x), 0
-            for _ in range(64):  # jumlah permukaan yang ditembus ganjil berarti titiknya di dalam
+            for _ in range(64):
                 kena = self.pohon.ray_cast(asal, arah)[0]
                 if kena is None:
                     break
                 potong, asal = potong + 1, kena + arah * 1e-4
             if potong % 2:
-                hasil = jarak
-        return hasil
+                return True
+        return False
+
+    def _memuat(self, x):
+        """Kepastian: jumlah sudut ruang seluruh permukaan dilihat dari x bernilai satu bola penuh hanya bila x di dalam. Sinar saja
+        tidak cukup, karena yang lewat tepat di rusuk bisa salah hitung dan melaporkan benda yang sebenarnya di luar."""
+        a, b, c = (self.segitiga[:, i] - np.asarray(x) for i in range(3))
+        la, lb, lc = (np.linalg.norm(q, axis=1) for q in (a, b, c))
+        kali = lambda p, q: (p * q).sum(1)
+        sudut = np.arctan2(kali(a, np.cross(b, c)), la * lb * lc + kali(a, b) * lc + kali(b, c) * la + kali(c, a) * lb)
+        return abs(float(sudut.sum())) / (2 * math.pi) > .5
+
+    def dalam(self, lain, ambang):
+        """Jarak terdalam titik benda lain yang berada di dalam benda ini, atau 0 bila tidak lebih dari ambang."""
+        calon = [(self.pohon.find_nearest(x)[3] or 0.0, x) for x in self._sekitar(lain, 0, 300).tolist()]
+        calon = sorted((c for c in calon if c[0] > ambang), reverse=True)
+        while calon:
+            jarak, x = calon.pop(0)
+            if self._ganjil(x):
+                if self._memuat(x):
+                    return jarak
+                calon = [c for c in calon if math.dist(c[1], x) >= jarak]  # permukaan terdekat sejauh itu, jadi sekitarnya juga di luar
+        return 0.0
+
+
+    @property
+    def tebal(self):
+        """Perkiraan tebal bahan: 2 x isi / luas. Mangkuk, kelopak, dan kain bernilai kecil walau ukurannya besar."""
+        if self._tebal is None:
+            a, b, c = (self.segitiga[:, i] - self.min for i in range(3))
+            n = np.cross(b - a, c - a)
+            self._tebal = 2 * abs(float((a * n).sum())) / 6 / max(float(np.linalg.norm(n, axis=1).sum()) / 2, 1e-12)
+        return self._tebal
+
+    def masuk_selubung(self, lain):
+        """Seberapa dalam benda lain masuk ke selubung cembung benda ini, yaitu bentuknya bila rongganya diisi penuh."""
+        if self._selubung is None:
+            k = np.arange(400) + .5  # arah merata di bola, ditambah arah sisi-sisi terluas supaya bidang datar terukur tepat
+            z, t = 1 - k / 200, math.pi * (1 + 5 ** .5) * k
+            arah = [np.stack((np.sqrt(1 - z * z) * np.cos(t), np.sqrt(1 - z * z) * np.sin(t), z), 1)]
+            q = self.segitiga
+            n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+            luas = np.linalg.norm(n, axis=1)
+            n, luas = n[luas > 0] / luas[luas > 0, None], luas[luas > 0]
+            if len(n):
+                _, asal, ke = np.unique(n.round(2), axis=0, return_index=True, return_inverse=True)
+                arah.append(n[asal[np.argsort(-np.bincount(ke.ravel(), luas))[:96]]])
+            arah = np.concatenate(arah)
+            self._selubung = arah, np.concatenate([(b @ arah.T).max(0)[None] for b in np.array_split(self.v, len(self.v) // 20000 + 1)]).max(0)
+        arah, batas_ = self._selubung
+        q = self._sekitar(lain, 0, 1000)
+        return max(0.0, float((batas_ - q @ arah.T).min(1).max())) if len(q) else 0.0
 
 
 def _padatkan(akar):
@@ -468,7 +541,7 @@ def _lepas(isi, tembus, jarak, lantai):
     pasang = {frozenset(x[:2]) for x in tembus}
     for i, (na, A) in enumerate(isi):
         for nb, B in isi[i + 1:]:
-            if any((a.min - jarak < b.max).all() and (b.min - jarak < a.max).all() and (b.dekat(a.titik, jarak) or a.dekat(b.titik, jarak))
+            if any((a.min - jarak < b.max).all() and (b.min - jarak < a.max).all() and (b.dekat(a, jarak) or a.dekat(b, jarak))
                    for a in A for b in B):
                 pasang.add(frozenset((na, nb)))
     if lantai:
@@ -483,17 +556,31 @@ def _lepas(isi, tembus, jarak, lantai):
     return {n for n, _ in isi} - sampai
 
 
-def _tembus(isi, ambang):
-    """Pasangan benda (per grup) yang saling masuk lebih dalam dari ambang: [(nama, nama, dalam)]."""
+def _ambang(a, b, R):
+    """Tembusan yang masih dianggap menempel. Ikut ukuran benda yang lebih kecil, karena 0,05 tidak terlihat di antara dua meja
+    tetapi jelas di antara dua buah."""
+    return min(.02 * R, max(.01 * R, .08 * float(min(np.median(a.max - a.min), np.median(b.max - b.min)))))
+
+
+def _tembus(isi, R):
+    """Pasangan benda (per grup) yang saling masuk melebihi ambang: [(nama, nama, dalam)]. R = jari-jari adegan."""
     out = []
     for i, (na, A) in enumerate(isi):
         for nb, B in isi[i + 1:]:
             d = 0.0
             for a in A:
                 for b in B:
-                    if (a.min < b.max).all() and (b.min < a.max).all():
-                        d = max(d, a.dalam(b.titik), b.dalam(a.titik))
-            if d > ambang:
+                    if not ((a.min < b.max).all() and (b.min < a.max).all()):
+                        continue
+                    m = _ambang(a, b, R)
+                    dalam = max(a.dalam(b, m), b.dalam(a, m))
+                    if not dalam and max(a.tebal, b.tebal) / 2 <= m:
+                        # Dua benda berdinding tipis: bahannya terlalu tipis untuk mengukur kedalaman, jadi rongganya dianggap terisi.
+                        # Diambil yang terkecil dari dua arah, supaya zaitun yang duduk di dalam mangkuk tidak ikut terlapor.
+                        k = min(a.masuk_selubung(b), b.masuk_selubung(a))
+                        dalam = k if k > m and a.pohon.overlap(b.pohon) else 0.0
+                    d = max(d, dalam)
+            if d:
                 out.append((na, nb, d))
     return sorted(out, key=lambda x: -x[2])
 
@@ -625,7 +712,7 @@ class Adegan:
         self.peringatan = []  # [(benda, masalah)], ikut menentukan lolos tidaknya karya di media.periksa
         lantai = not self.transparan and self._pang["aktif"]
         isi = _padatkan(akar)
-        tembus = _tembus(isi, .02 * R)
+        tembus = _tembus(isi, R)
         lepas = _lepas(isi, tembus, .012 * R, lantai)
         print("Benda (x, y, z terendah -> tertinggi):")
         for nama, a, b in info:
@@ -647,7 +734,7 @@ class Adegan:
         d = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau")
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, os.path.basename(path) + "_laporan.json"), "w", encoding="utf-8") as f:
-            json.dump({"berkas": kunci, "peringatan": self.peringatan}, f, ensure_ascii=False, indent=2)
+            json.dump({"berkas": kunci, "peringatan": self.peringatan, "gpu_gagal": self._gpu_gagal}, f, ensure_ascii=False, indent=2)
 
     # -- render
     def _render(self, path, persen, sampel):
@@ -744,8 +831,11 @@ class Adegan:
 
     def simpan(self, path=None, sudut=True):
         """Render ke karya/<id>. Mode draf (kecil, cepat) atau final diatur oleh 'ms gambar ... --final'."""
+        global _gpu_rusak
         path = path or os.environ["MSTOCK_KELUAR"]
         final = os.environ.get("MSTOCK_MODE") == "final"
+        if _gpu_rusak and _skrip(path):
+            return self._proses_baru(path, final)
         sc = bpy.context.scene
         p = _titik(self._benda(), 2000)
         if not len(p):
@@ -759,7 +849,12 @@ class Adegan:
         self._laporan(R)
 
         sc.render.engine = "CYCLES"
-        gpu = pakai_gpu(sc)
+        self._gpu_gagal = bool(os.environ.get("MSTOCK_GPU_GAGAL"))
+        if final and _draf_gagal(path):
+            print("GPU gagal saat draf karya ini, jadi final langsung memakai CPU.")
+            self._gpu_gagal, gpu = True, lepas_gpu(sc)
+        else:
+            gpu = pakai_gpu(sc)
         sc.cycles.use_denoising = True
         sc.cycles.use_adaptive_sampling = True
         sc.cycles.adaptive_threshold = (.012 if gpu else .04) if final else .05
@@ -781,30 +876,30 @@ class Adegan:
         else:
             im.file_format, im.color_mode, im.quality = "JPEG", "RGB", 96
 
-        mulai = time.time()
+        out = path + (".png" if self.transparan else ".jpg")
         try:
-            self._setel_pajanan()
+            self._hasilkan(path, out, p, final, gpu, sudut)
         except RuntimeError as e:
             if not gpu:
                 raise
-            print("GPU gagal saat render ukur (%s). Memakai CPU." % str(e).strip())
-            sc.cycles.device, gpu = "CPU", None
-            self._setel_pajanan()
-        out = path + (".png" if self.transparan else ".jpg")
-        mp = self.w * self.h / 1e6
+            _gpu_rusak = True
+            print("Render GPU gagal (%s)." % str(e).strip())
+            if _skrip(path):
+                print("Mengulang karya ini dengan CPU di Blender yang baru.")
+                return self._proses_baru(path, final, cpu=True)
+            if sudut:
+                raise RuntimeError("Render GPU gagal. Jalankan lagi dengan MSTOCK_CPU=1.") from e
+            self._hasilkan(path, out, p, final, lepas_gpu(sc), sudut)
+
+    def _hasilkan(self, path, out, p, final, gpu, sudut):
+        sc, mulai, mp = bpy.context.scene, time.time(), self.w * self.h / 1e6
+        self._setel_pajanan()
         if final:
             # CPU jauh lebih lambat, jadi ukurannya diturunkan. Tetap render asli, bukan hasil pembesaran.
             persen, sampel = (100, 384) if gpu else (math.ceil(100 * math.sqrt(min(1, 4.5 / mp))), 64)
         else:
             persen, sampel = min(100, math.ceil((150000 if gpu else 100000) / max(self.w, self.h))), 64 if gpu else 36
-        try:
-            self._render(out, persen, sampel)
-        except RuntimeError as e:
-            if not gpu:
-                raise
-            print("Render GPU gagal (%s). Mengulang dengan CPU pada ukuran lebih kecil." % str(e).strip())
-            sc.cycles.device, gpu = "CPU", None
-            self._render(out, min(persen, math.ceil(100 * math.sqrt(min(1, 4.5 / mp)))), min(sampel, 64))
+        self._render(out, persen, sampel)
         if final:
             blend = os.path.join(os.path.dirname(os.path.dirname(path)), "gambar", os.path.basename(path) + ".blend")
             if os.path.isdir(os.path.dirname(blend)):
@@ -817,6 +912,51 @@ class Adegan:
         self.perangkat, self.lama = gpu, lama
         print("%s | %s | %s | pajanan %+.1f | %.0f detik" % (
             out, "final" if final else "draf", gpu or "CPU", sc.view_settings.exposure, lama))
+
+    def _proses_baru(self, path, final, cpu=False):
+        """Gambar karya ini di Blender yang baru dibuka. Setelah GPU kehabisan waktu, sambungannya rusak sampai Blender ditutup, dan
+        pindah ke CPU di proses yang sama ikut gagal."""
+        batch, lingkungan = os.path.dirname(os.path.dirname(os.path.abspath(path))), dict(os.environ)
+        lingkungan["MSTOCK_DIR"] = os.path.dirname(os.path.dirname(batch))
+        if cpu:
+            lingkungan.update(MSTOCK_CPU="1", MSTOCK_GPU_GAGAL="1")
+        mulai = time.time()
+        sys.stdout.flush()
+        kode = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "--python-exit-code", "1", "-P",
+                               os.path.join(os.path.dirname(os.path.abspath(__file__)), "mstock.py"), "--", "gambar", batch,
+                               os.path.basename(path)] + (["--final"] if final else []), env=lingkungan).returncode
+        if kode:
+            raise RuntimeError("Render ulang %s gagal (kode %d); lihat pesan di atas" % (os.path.basename(path), kode))
+        self.perangkat, self.lama = None, time.time() - mulai
+
+
+_gpu_rusak = False  # GPU pernah gagal di proses Blender ini
+
+
+def _skrip(path):
+    """Apakah path milik karya yang punya skrip, sehingga bisa digambar ulang dari awal di proses lain."""
+    d, id_ = os.path.split(os.path.abspath(path))
+    return os.path.exists(os.path.join(os.path.dirname(d), "gambar", id_ + ".py"))
+
+
+def _draf_gagal(path):
+    f = os.path.join(os.path.dirname(os.path.dirname(path)), "pratinjau", os.path.basename(path) + "_laporan.json")
+    if not os.path.exists(f):
+        return False
+    with open(f, encoding="utf-8") as h:
+        return bool(json.load(h).get("gpu_gagal"))
+
+
+def lepas_gpu(sc):
+    """Pindah ke CPU sepenuhnya. Perangkat di preferensi ikut dimatikan karena penghilang derau memakainya walau render di CPU."""
+    sc.cycles.device = "CPU"
+    sc.render.use_persistent_data = False
+    if hasattr(sc.cycles, "denoising_use_gpu"):
+        sc.cycles.denoising_use_gpu = False
+    try:
+        bpy.context.preferences.addons["cycles"].preferences.compute_device_type = "NONE"
+    except (KeyError, TypeError):
+        pass
 
 
 def pakai_gpu(sc):
