@@ -953,16 +953,24 @@ def cmd_paket(r, a):
     out = os.path.join(r.root, "siap-upload", nama)
     pulihkan_paket(out)
     baru = out + ".baru"
-    for fmt, isi in per_format(lolos, ada).items():
-        os.makedirs(os.path.join(baru, fmt))
-        with open(os.path.join(baru, fmt, "metadata_%s.csv" % fmt), "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
-            for it in isi:
-                shutil.copy2(ada[it["id"]], os.path.join(baru, fmt))
-                w.writerow([os.path.basename(ada[it["id"]]), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
-    tulis_panduan(baru, d, lolos, ada, hasil, info_unggah(r.semua()))
-    tukar_paket(baru, out)
+    try:
+        for fmt, isi in per_format(lolos, ada).items():
+            os.makedirs(os.path.join(baru, fmt))
+            with open(os.path.join(baru, fmt, "metadata_%s.csv" % fmt), "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
+                for it in isi:
+                    shutil.copy2(ada[it["id"]], os.path.join(baru, fmt))
+                    w.writerow([os.path.basename(ada[it["id"]]), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
+        tulis_panduan(baru, d, lolos, ada, hasil, info_unggah(r.semua()))
+        tukar_paket(baru, out)
+    except BaseException:  # termasuk Ctrl+C; sisa .baru bisa disangka paket yang siap diunggah
+        try:
+            if os.path.isdir(baru):
+                hapus_folder(baru)
+        except OSError:
+            print("Abaikan folder %s, itu bukan paket jadi. Perintah paket berikutnya membersihkannya." % baru)
+        raise
     sidik = dict(r.sidik())
     for it in lolos:
         sidik[it["id"]] = semua[it["id"]]
