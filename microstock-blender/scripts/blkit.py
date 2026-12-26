@@ -850,8 +850,8 @@ class Adegan:
 
         sc.render.engine = "CYCLES"
         self._gpu_gagal = bool(os.environ.get("MSTOCK_GPU_GAGAL"))
-        if final and _draf_gagal(path):
-            print("GPU gagal saat draf karya ini, jadi final langsung memakai CPU.")
+        if _draf_gagal(path):
+            print("GPU pernah gagal di karya ini, jadi langsung memakai CPU. Hapus pratinjau/%s_laporan.json untuk mencoba GPU lagi." % os.path.basename(path))
             self._gpu_gagal, gpu = True, lepas_gpu(sc)
         else:
             gpu = pakai_gpu(sc)

@@ -40,7 +40,7 @@ CONFIG = {
 KOLOM = ["id", "batch", "tanggal", "konsep", "jenis", "judul", "keyword", "kategori",
          "file", "status", "alasan", "terjual", "subjek", "siluet", "warna_utama", "komposisi",
          "revisi_dari", "tgl_unggah", "tgl_putusan"]
-STATUS = ["siap", "diunggah", "diterima", "ditolak"]
+STATUS = ["latihan", "siap", "diunggah", "diterima", "ditolak"]
 MESIN = {"darwin": "mac", "win32": "windows"}.get(sys.platform, sys.platform)
 TERDAFTAR = os.path.join(os.path.expanduser("~"), ".mstock.json")  # mencatat letak satu-satunya ruang kerja di komputer ini
 KATEGORI = {1: "Animals", 2: "Buildings and Architecture", 3: "Business", 4: "Drinks",
@@ -83,7 +83,7 @@ class Ruang:
         with open(self.f_porto, newline="", encoding="utf-8") as f:
             rows = [{k: x.get(k) or "" for k in KOLOM} for x in csv.DictReader(f)]
         for x in rows:
-            x["status"] = "siap" if x["status"] == "uji" else x["status"]  # tanda dari versi lama yang punya mode uji
+            x["status"] = "latihan" if x["status"] == "uji" else x["status"]  # sebutan di versi lama
         return rows
 
     def simpan_porto(self, rows):
@@ -539,6 +539,10 @@ def cmd_status(r, a):
     print("Ruang kerja : " + r.root)
     hit = {s: sum(x["status"] == s for x in rows) for s in STATUS}
     print("Portofolio  : %d karya (%s)" % (len(rows), ", ".join("%s %d" % x for x in hit.items())))
+    for s, judul in (("siap", "Siap unggah "), ("latihan", "Latihan     ")):
+        x = [q["id"] for q in rows if q["status"] == s]
+        if x:
+            print("%s: %s%s" % (judul, ", ".join(x[:12]), ", dan %d lagi" % (len(x) - 12) if len(x) > 12 else ""))
     for x in info_unggah(semua):
         print("Info unggah : " + x)
     lain = r.lain()
@@ -902,6 +906,8 @@ def cmd_paket(r, a):
     for it in items:
         if lama.get(it["id"], {}).get("status") in ("diunggah", "diterima"):
             print("[LEWAT] %s: sudah %s, tidak dikemas lagi" % (it["id"], lama[it["id"]]["status"]))
+        elif lama.get(it["id"], {}).get("status") == "latihan":
+            print("[LEWAT] %s: tercatat latihan. Bila pengguna mau mengunggahnya: catat siap %s, lalu paket lagi" % (it["id"], it["id"]))
         elif tampil("%s: %s" % (it["id"], it["judul"]), hasil[it["id"]]) in (OK, PERIKSA):
             lolos.append(it)
     if not lolos:
@@ -985,8 +991,15 @@ def cmd_catat(r, a):
         sys.exit("Tidak ada karya yang cocok di portfolio.csv")
     if a.hasil == "ditolak" and not a.alasan:
         sys.exit("Isi --alasan sesuai alasan dari Adobe, misalnya: similar content, quality issues")
-    if a.hasil in ("siap", "diunggah"):  # menyebut nama batch tidak boleh menghapus keputusan Adobe yang sudah tercatat
+    if a.hasil in ("latihan", "siap", "diunggah"):  # menyebut nama batch tidak boleh menghapus keputusan Adobe yang sudah tercatat
         kena = [x for x in kena if x["status"] not in ("diterima", "ditolak") or x["id"] in ids or x["file"] in ids]
+    if a.hasil == "latihan":
+        kena = [x for x in kena if x["status"] != "diunggah" or x["id"] in ids or x["file"] in ids]
+    if a.hasil == "diunggah":
+        lewat = [x["id"] for x in kena if x["status"] == "latihan" and not (x["id"] in ids or x["file"] in ids)]
+        kena = [x for x in kena if x["id"] not in lewat]
+        if lewat:
+            print("Tetap latihan: %s. Bila ini juga diunggah, sebutkan id-nya." % ", ".join(lewat))
     hari = dt.date.today().isoformat()
     for x in kena:
         if a.hasil == "terjual":
@@ -1002,6 +1015,9 @@ def cmd_catat(r, a):
     r.simpan_porto(rows)
     r.cadangkan()
     print("%d karya dicatat: %s" % (len(kena), a.hasil))
+    if a.hasil == "latihan":
+        for b in sorted({x["batch"] for x in kena if os.path.isdir(os.path.join(r.root, "siap-upload", x["batch"]))}):
+            print("Paket siap-upload/%s dibuat sebelum ini dan masih memuatnya. Bila batch itu masih punya karya siap, jalankan paket lagi." % b)
     if a.hasil == "ditolak":
         print("Lihat lagi karyanya, cari penyebabnya, lalu catat dengan: pelajaran \"...\" --kriteria penolakan --dari <id>")
         print("Bila penyebabnya kualitas dan bisa diperbaiki: revisi <id> <id_baru>" if not BUKAN_REVISI.search(a.alasan)
@@ -1070,7 +1086,7 @@ def main(argv):
     p.add_argument("--hapus", type=int, metavar="NOMOR"); p.set_defaults(f=cmd_pelajaran)
     sp.add_parser("tes", help="periksa apakah komputer ini siap dipakai").set_defaults(f=cmd_tes)
     p = sp.add_parser("catat", help="catat hasil dari Adobe")
-    p.add_argument("hasil", choices=["siap", "diunggah", "diterima", "ditolak", "terjual"])
+    p.add_argument("hasil", choices=["latihan", "siap", "diunggah", "diterima", "ditolak", "terjual"])
     p.add_argument("id", nargs="+", help="id, nama file, atau nama batch")
     p.add_argument("--alasan"); p.add_argument("--jumlah", type=int, default=1); p.set_defaults(f=cmd_catat)
     a = ap.parse_args(argv)

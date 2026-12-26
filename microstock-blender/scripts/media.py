@@ -92,8 +92,8 @@ def tes():
     out, v = [], bpy.app.version
     if v < (4, 2, 0):
         return [("GAGAL", "Blender %s terlalu lama; pasang 4.5 LTS" % bpy.app.version_string)]
-    if v >= (5, 0, 0):
-        out.append(("PERIKSA", "Blender %s belum pernah diuji dengan skill ini; 4.5 LTS lebih aman" % bpy.app.version_string))
+    if v >= (5, 4, 0):
+        out.append(("PERIKSA", "Blender %s lebih baru dari yang pernah diuji (4.5 dan 5.3); 4.5 LTS lebih aman" % bpy.app.version_string))
     else:
         out.append(("OK", "Blender " + bpy.app.version_string))
     print("Menguji render. Bila Blender berhenti tepat di sini, jalankan lagi dengan MSTOCK_CPU=1.", flush=True)
