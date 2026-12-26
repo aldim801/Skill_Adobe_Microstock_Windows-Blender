@@ -68,6 +68,9 @@ catat pelajaran: roda koper jangan sampai tenggelam di lantai
 batch kemarin sudah aku upload
 ```
 ```text
+audiobook_object_3d cuma latihan, jangan masuk yang siap upload
+```
+```text
 retirement_beach_3d diterima, audiobook_object_3d ditolak alasannya quality issues
 ```
 ```text
