@@ -17,6 +17,7 @@ import os
 import re
 import runpy
 import shutil
+import stat
 import sys
 import zipfile
 
@@ -896,6 +897,42 @@ def per_format(items, ada):
     return out
 
 
+def hapus_folder(d):
+    """Seperti shutil.rmtree. Windows menolak menghapus folder atau file bertanda ReadOnly, jadi tandanya dilepas dulu."""
+    if os.name == "nt":
+        for akar, _, isi in os.walk(d):
+            for p in [akar] + [os.path.join(akar, n) for n in isi]:
+                os.chmod(p, stat.S_IWRITE)
+    shutil.rmtree(d)
+
+
+def pulihkan_paket(out):
+    """Bereskan sisa perintah paket yang terputus di tengah jalan."""
+    if os.path.isdir(out + ".lama") and not os.path.isdir(out):
+        os.rename(out + ".lama", out)
+    for sisa in (out + ".baru", out + ".lama"):
+        if os.path.isdir(sisa):
+            hapus_folder(sisa)
+
+
+def tukar_paket(baru, out):
+    """Paket lama baru dilepas setelah paket baru lengkap, supaya kegagalan di tengah jalan tidak menghilangkannya."""
+    lama = out + ".lama"
+    try:
+        if os.path.isdir(out):
+            os.rename(out, lama)
+        os.rename(baru, out)
+    except OSError as e:
+        if os.path.isdir(lama) and not os.path.isdir(out):
+            os.rename(lama, out)
+        sys.exit("Paket lama tidak bisa diganti dan tetap utuh: %s\nTutup jendela atau program yang membuka %s, lalu jalankan paket lagi." % (e, out))
+    if os.path.isdir(lama):
+        try:
+            hapus_folder(lama)
+        except OSError as e:
+            print("Paket baru sudah jadi, tetapi sisa paket lama belum terhapus: %s (%s)" % (lama, e))
+
+
 def cmd_paket(r, a):
     d = r.batch(a.batch)
     nama = os.path.basename(os.path.abspath(d))
@@ -914,16 +951,18 @@ def cmd_paket(r, a):
         print("Tidak ada karya yang bisa dikemas, paket tidak dibuat.")
         return 1
     out = os.path.join(r.root, "siap-upload", nama)
-    if os.path.isdir(out):
-        shutil.rmtree(out)  # folder hasil perintah ini sendiri, selalu bisa dibuat ulang dari batch/
+    pulihkan_paket(out)
+    baru = out + ".baru"
     for fmt, isi in per_format(lolos, ada).items():
-        os.makedirs(os.path.join(out, fmt))
-        with open(os.path.join(out, fmt, "metadata_%s.csv" % fmt), "w", newline="", encoding="utf-8") as f:
+        os.makedirs(os.path.join(baru, fmt))
+        with open(os.path.join(baru, fmt, "metadata_%s.csv" % fmt), "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
             for it in isi:
-                shutil.copy2(ada[it["id"]], os.path.join(out, fmt))
+                shutil.copy2(ada[it["id"]], os.path.join(baru, fmt))
                 w.writerow([os.path.basename(ada[it["id"]]), it["judul"], ", ".join(it["keyword"]), it["kategori"], ""])
+    tulis_panduan(baru, d, lolos, ada, hasil, info_unggah(r.semua()))
+    tukar_paket(baru, out)
     sidik = dict(r.sidik())
     for it in lolos:
         sidik[it["id"]] = semua[it["id"]]
@@ -937,7 +976,6 @@ def cmd_paket(r, a):
                  **{f: it.get(f, "") for f in ("subjek", "siluet", "warna_utama", "komposisi")})
     r.simpan_porto(rows)
     tulis_json(r.f_sidik, sidik)
-    tulis_panduan(out, d, lolos, ada, hasil, info_unggah(r.semua()))
     r.cadangkan()
     print("\nPaket siap: %s (%d karya)" % (out, len(lolos)))
     print("Lihat pratinjau.html, lalu ikuti CARA-UPLOAD.md")
