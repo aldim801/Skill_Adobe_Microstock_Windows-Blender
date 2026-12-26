@@ -166,6 +166,8 @@ ketentuannya melarang scraping dan akunlah taruhannya. Jangan menjanjikan karya 
 ```
 Batch berikutnya mengikuti data ini.
 
+- **Latihan.** Karya percobaan yang tidak akan diunggah ditandai `catat latihan <id>`, supaya terpisah dari yang siap unggah. `paket`
+  melewatinya, tetapi kemiripannya tetap dicek. Ini hanya label dari pengguna: `catat siap <id>` mengembalikannya kapan saja.
 - **Info unggah.** `status` dan `paket` menampilkan jumlah unggahan 7 hari terakhir, yang masih menunggu, dan berapa yang diterima.
   Semuanya keterangan untuk pengguna; tidak ada karya yang ditahan karenanya.
 - **Revisi.** Karya yang ditolak karena kualitas boleh dikirim ulang setelah penyebabnya diperbaiki dan dengan nama file baru:
@@ -184,8 +186,8 @@ catatan saja tidak cukup: ubah cara menggambarnya, atau usulkan ke pengguna untu
 - Patokan tanpa GPU (Intel i5 empat inti): draf 0,5-1,5 menit, final sekitar 5-10 menit per karya. Dengan GPU jauh lebih cepat.
 - Baris terakhir setiap `gambar` menyebut perangkat dan lamanya. Pakai angka itu untuk memperkirakan sisa batch.
 - GPU laptop lama (contoh: GeForce 920MX) bisa kehabisan waktu di gambar yang berat: banyak benda, kaca, atau bahan tembus cahaya.
-  Karya itu otomatis diulang dengan CPU di Blender yang baru, dan finalnya langsung memakai CPU. Ini bukan kesalahan skrip gambarnya.
-  Patokan laptop itu: draf GPU sekitar 2 menit, draf berat di CPU sekitar 3,5 menit.
+  Karya itu otomatis diulang dengan CPU di Blender yang baru, dan render berikutnya (draf maupun final) langsung memakai CPU. Ini bukan kesalahan skrip gambarnya.
+  Patokan laptop itu: draf GPU sekitar 2 menit, draf berat di CPU sekitar 4 menit (12 menit bila GPU dicoba dulu), final berat di CPU 33-36 menit.
 - Isi variabel `MSTOCK_CPU=1` bila Blender berhenti tanpa pesan atau driver GPU bermasalah.
 - File `.blend` tersimpan di `gambar/` setiap kali final, supaya pengguna bisa membukanya di Blender sebagai file sumber.
 
